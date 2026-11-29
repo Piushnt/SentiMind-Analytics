@@ -1,96 +1,51 @@
-import {
-  Activity, ArrowRight, Check, ClipboardList, Database,
-  FileChartColumn, FileText, Inbox, MessageSquareText, Network,
-  ShieldCheck, Upload, Workflow, type LucideIcon,
-} from "lucide-react";
-import type { PortHealth, PortId, SurveyDraft } from "../integrations/contracts";
+import { Activity, ArrowRight, ClipboardList, Database, FileChartColumn, Upload, Workflow } from "lucide-react";
+import { motion } from "framer-motion";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { PortHealth, SurveyDraft } from "../integrations/contracts";
 import { PORTS } from "../integrations/registry";
 import { portReadiness, type PortConfigs } from "../integrations/http-client";
-import { EmptyState, SectionHeader, StatePill } from "../components/sentimind/Primitives";
+import { EmptyState, SectionHeader } from "../components/sentimind/Primitives";
 
 type OverviewProps = { navigate: (path: string) => void; configs: PortConfigs; health: Record<string, PortHealth> };
 type DatasetMeta = { fileName: string; rowCount: number; headers: string[] };
-
-function getDataset(): DatasetMeta | null {
-  try {
-    const raw = sessionStorage.getItem("sentimind.dataset.meta");
-    if (!raw) return null;
-    const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const record = value as Record<string, unknown>;
-    if (typeof record.fileName !== "string" || typeof record.rowCount !== "number" || !Array.isArray(record.headers)) return null;
-    return { fileName: record.fileName, rowCount: record.rowCount, headers: record.headers.filter((item): item is string => typeof item === "string") };
-  } catch { return null; }
-}
-
-function getDrafts(): SurveyDraft[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem("sentimind.surveys.v1") ?? "[]");
-    return Array.isArray(value) ? value.filter((item): item is SurveyDraft => !!item && typeof item === "object" && (item as SurveyDraft).state === "draft") : [];
-  } catch { return []; }
-}
-
-const portIcons: Record<PortId, LucideIcon> = {
-  survey: ClipboardList, ingestion: Inbox, scraping: Network, guardrail: ShieldCheck,
-  intent: Workflow, quant: FileChartColumn, nlp: MessageSquareText, copilot: Activity, gateway: Network,
-};
+const colors = ["#121212", "#555550", "#aaa9a4", "#dededb"];
+function getDataset(): DatasetMeta | null { try { const raw = sessionStorage.getItem("sentimind.dataset.meta"); if (!raw) return null; const v: unknown = JSON.parse(raw); if (!v || typeof v !== "object" || Array.isArray(v)) return null; const r = v as Record<string, unknown>; return typeof r.fileName === "string" && typeof r.rowCount === "number" && Array.isArray(r.headers) ? { fileName: r.fileName, rowCount: r.rowCount, headers: r.headers.filter((x): x is string => typeof x === "string") } : null; } catch { return null; } }
+function getDrafts(): SurveyDraft[] { try { const v: unknown = JSON.parse(localStorage.getItem("sentimind.surveys.v1") ?? "[]"); return Array.isArray(v) ? v.filter((x): x is SurveyDraft => !!x && typeof x === "object" && (x as SurveyDraft).state === "draft") : []; } catch { return []; } }
 
 export default function Overview({ navigate, configs, health }: OverviewProps) {
-  const dataset = getDataset();
-  const drafts = getDrafts();
-  const configuredPorts = PORTS.filter((port) => configs[port.id].enabled && configs[port.id].baseUrl.trim());
-  const checkedPorts = PORTS.filter((port) => health[port.id]?.state === "available");
-  const metrics = [
-    { label: "Sources de session", value: dataset ? "1" : "0", detail: dataset?.fileName ?? "Aucune source sélectionnée", icon: Database, tone: "metric-tone-blue" },
-    { label: "Ports configurés", value: String(configuredPorts.length), detail: `Sur ${PORTS.length} ports · état distinct de la santé`, icon: Network, tone: "metric-tone-aqua" },
-    { label: "Brouillons locaux", value: String(drafts.length), detail: "Conservés dans ce navigateur", icon: ClipboardList, tone: "metric-tone-slate" },
-    { label: "Ports disponibles", value: String(checkedPorts.length), detail: "Disponibles après vérification réelle", icon: Activity, tone: "metric-tone-pale" },
+  const dataset = getDataset(); const drafts = getDrafts();
+  const states = PORTS.map((p) => health[p.id] ?? portReadiness(configs[p.id]));
+  const available = states.filter((x) => x.state === "available").length;
+  const configured = PORTS.filter((p) => configs[p.id].enabled && configs[p.id].baseUrl.trim()).length;
+  const statusRows = [
+    { name: "Disponible", total: states.filter((x) => x.state === "available").length },
+    { name: "Indisponible", total: states.filter((x) => x.state === "unavailable").length },
+    { name: "Erreur", total: states.filter((x) => x.state === "error").length },
+    { name: "Non vérifié", total: states.filter((x) => x.state === "configured-unverified").length },
+    { name: "Non configuré", total: states.filter((x) => x.state === "not-configured").length },
   ];
-
+  const questionTypes = [{ name: "Choix", total: 0 }, { name: "Échelle", total: 0 }, { name: "Ouverte", total: 0 }];
+  drafts.forEach((d) => d.questions.forEach((q) => { const i = q.type === "choice" ? 0 : q.type === "scale" ? 1 : 2; questionTypes[i].total++; }));
+  const metrics = [
+    { label: "Sources de session", value: dataset ? "1" : "0", detail: dataset?.fileName ?? "Aucune source sélectionnée", dark: true, icon: Database },
+    { label: "Ports configurés", value: String(configured), detail: `Sur ${PORTS.length} ports`, dark: false, icon: Activity },
+    { label: "Brouillons locaux", value: String(drafts.length), detail: "Enregistrés dans ce navigateur", dark: false, icon: ClipboardList },
+    { label: "Ports disponibles", value: String(available), detail: "Après vérification réelle", dark: true, icon: FileChartColumn },
+  ];
+  const hasQuestions = questionTypes.some((x) => x.total > 0);
   return <>
-    <SectionHeader eyebrow="ESPACE DE TRAVAIL" title="Vue d’ensemble" description="Un aperçu fidèle de vos sources, de vos brouillons et des services réellement observés." action={<button className="button button-primary" onClick={() => navigate(dataset ? "/intent" : "/ingestion")}>{dataset ? <Workflow size={15}/> : <Upload size={15}/>} {dataset ? "Continuer vers l’intention" : "Importer des données"}<ArrowRight size={14}/></button>}/>
-
-    <section className="overview-metrics" aria-label="Indicateurs réels de l’espace de travail">
-      {metrics.map(({ label, value, detail, icon: Icon, tone }) => <article className="metric-card" key={label}>
-        <div className="metric-top"><span>{label}</span><span className={`metric-icon ${tone}`}><Icon size={17}/></span></div>
-        <strong className="metric-value">{value}</strong><span className="metric-detail" title={detail}>{detail}</span>
-      </article>)}
-    </section>
-
-    <div className="overview-main-grid">
-      <section className="overview-feature">
-        <div className="feature-decoration" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M28.5 12.5c-2.2-2.4-5-3.6-8.5-3.6-4.4 0-7.5 2.4-7.5 6s2.8 4.9 7.6 6c4.7 1.1 8.1 2.2 8.1 6.2 0 3.9-3.5 6.5-8.3 6.5-4 0-7.5-1.6-10.2-4.6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/><path d="M8.8 12.7a13.7 13.7 0 0 1 22.1-4.1" fill="none" stroke="#A2D4E6" strokeWidth="1.7" strokeLinecap="round"/><circle cx="20" cy="20" r="2.2" fill="#A2D4E6"/></svg></div>
-        <span className="feature-kicker"><span className="feature-kicker-dot"/> SENTIMIND ANALYTICS</span>
-        <div className="feature-copy"><span className="eyebrow">VOTRE ESPACE DE TRAVAIL</span>
-          <h2>{dataset ? "Vos données, gardées à leur source." : "La preuve avant la conclusion."}</h2>
-          <p>{dataset ? `${dataset.fileName} a été inspecté localement. Aucun résultat d’analyse n’est affiché tant qu’un service réel ne l’a pas retourné.` : "Importez une source réelle ou configurez un service. Les analyses n’apparaîtront qu’à partir de réponses effectivement reçues."}</p>
-        </div>
-        <div className="feature-footer"><span><Database size={14}/>{dataset ? `${dataset.rowCount.toLocaleString("fr-FR")} lignes · ${dataset.headers.length} colonnes inspectées` : "Aucune source de session"}</span></div>
+    <SectionHeader eyebrow="ESPACE DE TRAVAIL" title="Vue d’ensemble" description="Vos données réelles, sans tendances ni résultats fabriqués." action={<button className="button button-primary" onClick={() => navigate(dataset ? "/intent" : "/ingestion")}>{dataset ? <Workflow size={15}/> : <Upload size={15}/>} {dataset ? "Continuer l’analyse" : "Importer des données"}<ArrowRight size={14}/></button>}/>
+    <motion.section className="overview-metrics" aria-label="Indicateurs réels" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35, staggerChildren: .06 }}>
+      {metrics.map(({ label, value, detail, dark, icon: Icon }) => <motion.article className={`metric-card ${dark ? "metric-card-dark" : ""}`} key={label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3 }}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={17}/></span></div><strong className="metric-value">{value}</strong><span className="metric-detail" title={detail}>{detail}</span></motion.article>)}
+    </motion.section>
+    <div className="overview-chart-grid">
+      <section className="panel gauge-panel"><div className="panel-header"><div><span className="eyebrow">CONNECTIVITÉ OBSERVÉE</span><h2>Disponibilité des ports</h2></div></div><p className="panel-intro">Proportion de services disponibles après vérification réelle · {PORTS.length} ports suivis.</p>
+        <div className="gauge-wrap"><ResponsiveContainer width="100%" height={210}><PieChart><Pie data={[{ name: "Disponible", value: available }, { name: "Autres états", value: PORTS.length - available }]} dataKey="value" startAngle={90} endAngle={-270} innerRadius={68} outerRadius={88} stroke="none" isAnimationActive><Cell fill="#121212"/><Cell fill="#dededb"/></Pie><Tooltip formatter={(v) => [`${v} / ${PORTS.length}`, "Ports"]}/></PieChart></ResponsiveContainer><div className="gauge-center"><strong>{Math.round(available / PORTS.length * 100)}%</strong><span>{available} sur {PORTS.length}</span></div></div>
       </section>
-
-      <section className="panel overview-services">
-        <div className="panel-header"><div><span className="eyebrow">CONNECTIVITÉ OBSERVÉE</span><h2>Services & ports</h2></div><button className="quiet-button" onClick={() => navigate("/connections")}>Gérer les ports <ArrowRight size={14}/></button></div>
-        <p className="panel-intro">La disponibilité reflète uniquement les vérifications lancées depuis l’espace Connexions.</p>
-        <div className="overview-port-grid">{PORTS.map((port) => {
-          const config = configs[port.id];
-          const status = health[port.id] ?? portReadiness(config);
-          const Icon = portIcons[port.id];
-          return <article className="overview-port" key={port.id} title={`${port.name} — ${status.detail ?? ""}`}>
-            <span className="overview-port-top"><span className="overview-port-icon"><Icon size={15}/></span><span className="overview-port-name">{port.shortName}</span></span>
-            <StatePill state={status.state}/>
-          </article>;
-        })}</div>
-      </section>
+      <section className="panel status-chart-panel"><div className="panel-header"><div><span className="eyebrow">ÉTATS RÉELS DES SERVICES</span><h2>État des connexions</h2></div></div><p className="panel-intro">Répartition actuelle des neuf ports, sans historique ni projection.</p><div className="chart-holder"><ResponsiveContainer width="100%" height={240}><BarChart data={statusRows} layout="vertical" margin={{ left: 14, right: 22, top: 5, bottom: 5 }}><CartesianGrid horizontal={false} stroke="#e4e4e1"/><XAxis type="number" allowDecimals={false} domain={[0, PORTS.length]} tick={{ fontSize: 10, fill: "#777772" }} axisLine={false} tickLine={false}/><YAxis type="category" dataKey="name" width={94} tick={{ fontSize: 10, fill: "#555550" }} axisLine={false} tickLine={false}/><Tooltip formatter={(v) => [`${v} port(s)`, "État"]}/><Bar dataKey="total" fill="#121212" radius={[0, 5, 5, 0]} maxBarSize={22} isAnimationActive animationDuration={550}/></BarChart></ResponsiveContainer></div></section>
     </div>
-
-    <div className="overview-lower-grid">
-      <section className="panel workspace-data-panel"><div className="panel-header"><div><span className="eyebrow">DONNÉES DE SESSION</span><h2>Sources sélectionnées</h2></div><FileText size={17} className="panel-symbol"/></div>
-        {dataset ? <div className="dataset-row"><span className="dataset-file"><FileText size={17}/></span><div className="dataset-info"><strong>{dataset.fileName}</strong><span>{dataset.rowCount.toLocaleString("fr-FR")} ligne(s) · {dataset.headers.length} colonne(s) · métadonnées conservées en session</span></div><StatePill state="configured-unverified" label="Locale"/></div> : <EmptyState icon={Database} title="Aucune source de session" detail="Une source apparaîtra après sélection et inspection réelle d’un CSV ou XLSX."/>}
-      </section>
-      <section className="panel workspace-drafts-panel"><div className="panel-header"><div><span className="eyebrow">STOCKAGE DU NAVIGATEUR</span><h2>Brouillons d’enquête</h2></div><span className="count-badge">{drafts.length}</span></div>
-        {drafts.length ? <div className="workspace-record-list">{drafts.slice(0, 3).map((draft) => <article className="workspace-record" key={draft.id}><span className="record-icon"><ClipboardList size={15}/></span><div><strong>{draft.title}</strong><small>{draft.questions.length} question(s) · modifié le {new Date(draft.updatedAt).toLocaleDateString("fr-FR")}</small></div></article>)}</div> : <EmptyState icon={ClipboardList} title="Aucun brouillon local" detail="Les enquêtes créées apparaîtront ici uniquement après leur enregistrement dans ce navigateur."/>}
-      </section>
-    </div>
-    <p className="overview-footnote"><Check size={13}/>Aucun graphique ni résultat analytique n’est calculé localement.</p>
+    <section className="panel question-chart-panel"><div className="panel-header"><div><span className="eyebrow">BROUILLONS LOCAUX</span><h2>Questions par type</h2></div><span className="count-badge">{questionTypes.reduce((n, x) => n + x.total, 0)}</span></div><p className="panel-intro">Comptage des questions réellement enregistrées dans les brouillons de ce navigateur.</p>{hasQuestions ? <div className="chart-holder question-chart"><ResponsiveContainer width="100%" height={210}><BarChart data={questionTypes} margin={{ left: 8, right: 18, top: 8, bottom: 5 }}><CartesianGrid vertical={false} stroke="#e4e4e1"/><XAxis dataKey="name" tick={{ fontSize: 10, fill: "#555550" }} axisLine={false} tickLine={false}/><YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#777772" }} axisLine={false} tickLine={false}/><Tooltip formatter={(v) => [`${v} question(s)`, "Type"]}/><Bar dataKey="total" fill="#121212" radius={[5, 5, 0, 0]} maxBarSize={58} isAnimationActive animationDuration={650}/></BarChart></ResponsiveContainer></div> : <EmptyState icon={ClipboardList} title="Aucune question enregistrée" detail="Créez un brouillon d’enquête pour afficher la répartition réelle des types de questions." action={<button className="button button-secondary" onClick={() => navigate("/surveys")}>Ouvrir les enquêtes<ArrowRight size={14}/></button>}/>}</section>
+    <div className="overview-lower-grid"><section className="panel"><div className="panel-header"><div><span className="eyebrow">SOURCE DE SESSION</span><h2>Fichier sélectionné</h2></div></div>{dataset ? <div className="dataset-row"><span className="dataset-file"><Database size={17}/></span><div className="dataset-info"><strong>{dataset.fileName}</strong><span>{dataset.rowCount.toLocaleString("fr-FR")} lignes · {dataset.headers.length} colonnes inspectées</span></div></div> : <EmptyState icon={Database} title="Aucune source de session" detail="Un fichier apparaît ici après sa sélection et son inspection locale."/>}</section><section className="panel"><div className="panel-header"><div><span className="eyebrow">STOCKAGE DU NAVIGATEUR</span><h2>Brouillons d’enquête</h2></div><span className="count-badge">{drafts.length}</span></div>{drafts.length ? <div className="workspace-record-list">{drafts.slice(0, 3).map((d) => <article className="workspace-record" key={d.id}><span className="record-icon"><ClipboardList size={15}/></span><div><strong>{d.title}</strong><small>{d.questions.length} question(s) · modifié le {new Date(d.updatedAt).toLocaleDateString("fr-FR")}</small></div></article>)}</div> : <EmptyState icon={ClipboardList} title="Aucun brouillon local" detail="Les enquêtes apparaîtront ici après leur enregistrement."/>}</section></div>
+    <p className="overview-footnote">Toutes les visualisations reflètent exclusivement des états et objets locaux réellement observés.</p>
   </>;
 }

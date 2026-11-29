@@ -1,21 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  Activity, Bot, ClipboardList, Database, FileChartColumn, Globe2,
-  Layers3, MessageSquareText, Moon, Network, ShieldCheck, Sun,
+  Bot, ClipboardList, Database, FileChartColumn, Globe2,
+  Layers3, MessageSquareText, Network, Settings2, ShieldCheck,
   Workflow, type LucideIcon,
 } from "lucide-react";
-import type { PortConfigs } from "../../integrations/http-client";
 
-type NavigationItem = {
+ type NavigationItem = {
   id: string;
   label: string;
   compact: string;
   icon: LucideIcon;
   phase?: string;
 };
-
-type Theme = "light" | "dark";
-const THEME_KEY = "sentimind.theme.v1";
 
 const navigationItems: NavigationItem[] = [
   { id: "/", label: "Vue d’ensemble", compact: "Accueil", icon: Layers3 },
@@ -27,35 +24,14 @@ const navigationItems: NavigationItem[] = [
   { id: "/nlp", label: "NLP qualitatif", compact: "NLP", icon: MessageSquareText, phase: "MVP" },
   { id: "/copilot", label: "Copilote & audit", compact: "Copilote", icon: Bot, phase: "MVP" },
   { id: "/scraping", label: "Veille web", compact: "Veille", icon: Globe2, phase: "Futur" },
-  { id: "/connections", label: "Ports & connexions", compact: "Ports", icon: Network },
 ];
 
-function readTheme(): Theme {
-  try {
-    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
-  } catch {
-    return "light";
-  }
-}
-
-export function AppFrame({ path, navigate, children, configs }: {
+export function AppFrame({ path, navigate, children }: {
   path: string;
   navigate: (path: string) => void;
   children: ReactNode;
-  configs: PortConfigs;
 }) {
-  const [theme, setTheme] = useState<Theme>(readTheme);
-  const configured = Object.values(configs).filter((config) => config.enabled && config.baseUrl.trim()).length;
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // The selected theme remains active for this page even if browser storage is unavailable.
-    }
-  }, [theme]);
+  const reduceMotion = useReducedMotion();
 
   return <div className="app-shell">
     <header className="topbar">
@@ -66,7 +42,7 @@ export function AppFrame({ path, navigate, children, configs }: {
         <span className="brand-name">senti<span>mind</span><small>ANALYTICS</small></span>
       </button>
 
-      <nav className="primary-navigation" aria-label="Navigation principale">
+      <nav className="primary-navigation" aria-label="Navigation principale des modules">
         {navigationItems.map((item) => {
           const Icon = item.icon;
           const active = path === item.id;
@@ -75,19 +51,32 @@ export function AppFrame({ path, navigate, children, configs }: {
           </button>;
         })}
       </nav>
-
-      <div className="topbar-right">
-        <span className="top-status" aria-label={`${configured} port${configured === 1 ? "" : "s"} activé${configured === 1 ? "" : "s"} et configuré${configured === 1 ? "" : "s"}`}>
-          <Activity size={13}/><span>{configured ? `${configured} configuré${configured > 1 ? "s" : ""}` : "Non connecté"}</span>
-        </span>
-        <button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Thème sombre actif" : "Thème clair actif"}>
-          {theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}
-        </button>
-      </div>
+      <span className="topbar-spacer" aria-hidden="true"/>
     </header>
 
+    <nav className={`utility-rail ${path === "/connections" ? "active" : ""}`} aria-label="Navigation des paramètres">
+      <span className="rail-mark" aria-hidden="true">S</span>
+      <span className="rail-divider" aria-hidden="true"/>
+      <button className={`rail-link ${path === "/connections" ? "active" : ""}`} onClick={() => navigate("/connections")} aria-label="Paramètres" aria-current={path === "/connections" ? "page" : undefined} title="Paramètres">
+        <Settings2 size={18} strokeWidth={1.8}/><span>Paramètres</span>
+      </button>
+    </nav>
+
     <div className="app-body">
-      <main id="main-content" className="main-content" tabIndex={-1}>{children}</main>
+      <main id="main-content" className="main-content" tabIndex={-1}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={path}
+            className="route-transition"
+            initial={reduceMotion ? false : { opacity: 0, y: 9 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+            transition={{ duration: reduceMotion ? 0 : 0.24, ease: "easeOut" }}
+          >
+            {children}
+          </motion.div>
+        </AnimatePresence>
+      </main>
     </div>
   </div>;
 }
