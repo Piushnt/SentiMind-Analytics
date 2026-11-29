@@ -1,14 +1,56 @@
-# SentiMind Analytics
+# SentiMind Analytics — frontend
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+Frontend React 19 / TypeScript / Vite pour préparer les parcours SentiMind Analytics, inspecter des fichiers choisis par l’utilisateur, créer des brouillons d’enquête locaux et connecter des services réels. Aucun serveur SentiMind, moteur d’analyse, modèle IA, sandbox ou stockage métier n’est fourni par ce dépôt. Ces fonctions restent indisponibles tant que leur port réel n’est pas configuré. L’interface n’injecte aucun dataset, statistique, score, rapport ou réponse d’exemple.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+## Démarrage
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
+Le projet utilise pnpm 10.18.0, déjà installé dans l’environnement de développement.
 
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
+```sh
+pnpm dev:static
+```
 
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+Compilation statique et vérification des types :
+
+```sh
+pnpm check
+pnpm build:static
+```
+
+Le frontend n’a besoin ni d’un serveur applicatif SentiMind ni d’une base de données gérée. L’activation de ces ressources n’est pas une condition de fonctionnement de l’interface.
+
+## Structure
+
+- `client/src/App.tsx` déclare les routes principales.
+- `client/src/pages/Home.tsx` compose la coque de navigation, les vues par module, les formulaires spécialisés et les états d’attente/connexion.
+- `client/src/integrations/contracts.ts` expose les types partagés des ports, états de santé, enveloppes d’échange, questionnaires, import et Intent Engine.
+- `client/src/integrations/registry.ts` décrit les neuf ports et rend leurs schémas d’échange consultables dans l’interface.
+- `client/src/integrations/http-client.ts` conserve les URLs/configurations non secrètes dans le localStorage, distingue les états et envoie les requêtes uniquement après activation et action explicite.
+- `client/src/index.css` contient les tokens visuels, l’adaptation responsive, les états focus et la réduction des animations.
+- `client/public/manus-routes.json` est le manifeste des routes pour la Preview.
+
+Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans le localStorage du navigateur. Le dernier fichier importé n’est gardé que dans la session du navigateur. Les CSV et XLSX sont lus pour aperçu local ; aucun calcul analytique ne s’exécute lors de cette inspection.
+
+## Branchement d’un service réel
+
+Ouvrir **Ports & connexions**, puis saisir pour le port visé son URL de base, le chemin `/health`, le chemin d’action, le délai maximal et activer le port. La configuration non sensible est conservée dans le navigateur. Utiliser **Tester la santé** pour envoyer un GET réel et afficher l’état HTTP observé. La configuration active seule n’est pas considérée comme une preuve de disponibilité.
+
+Les contrats indicatifs attendus sont affichés dans chaque carte de port. Les services peuvent répondre avec l’objet métier directement ou l’envelopper dans `{ "data": ... }`. Le client vérifie le JSON et la forme objet de premier niveau ; les vues Intent et Copilote contrôlent aussi les champs nécessaires à leur rendu spécialisé. Le backend reste responsable de la validation métier complète. Les erreurs HTTP, réseau, délai et format inattendu restent visibles, sans résultat de remplacement.
+
+1. **Survey** : `POST /surveys` reçoit `schemaVersion` et le brouillon saisi, puis renvoie l’état réel de publication, un identifiant et éventuellement une URL de collecte.
+2. **Ingestion & Cleaning** : `POST /ingest` reçoit un multipart réel avec `file`, `schemaVersion` et `options` sérialisées. La réponse peut retourner l’identifiant du dataset, ses colonnes et les avertissements réels.
+3. **Scraping & Social Listening** : port d’évolution désactivé par défaut. Le contrat attend une requête ciblée, les sources et la politique de conformité. L’interface ne lance aucune collecte simulée.
+4. **Guardrail & Governance** : `POST /guardrail/audit` reçoit une action `diagnose` ou `arbitrate` avec un `datasetId` réel. L’interface n’affiche le score/diagnostic que s’ils viennent du service et ne propose à l’arbitrage que les options renvoyées par celui-ci. Le seuil de référence `80/100` est une politique métier, jamais un score calculé par le frontend.
+5. **Intent Engine** : `POST /intent/plan` reçoit `schemaVersion`, le profil du fichier inspecté lorsqu’il existe (et le `datasetId` si Ingestion l’a réellement retourné), la question métier et le mode quantitatif/qualitatif/hybride. Le plan et son flux visuel sont présentés uniquement à partir de la réponse réelle.
+6. **Quantitative & Sandbox / Self-Healing** : `POST /quant/execute` reçoit l’identifiant du dataset, l’identifiant du plan et les opérations déclarées ; résultats, code et tentatives doivent venir du moteur.
+7. **Qualitative NLP / SLM** : `POST /nlp/analyze` reçoit le dataset réel, la colonne texte choisie à partir des en-têtes inspectés, les cibles et les dimensions sélectionnées ; aspects, stance, émotions, sarcasme et sources viennent uniquement du service.
+8. **Decision Co-Pilot / Audit / Lineage** : `POST /copilot/query` reçoit la question et le mode preuve. Les réponses, citations, recommandations et `lineageId` effectivement renvoyés sont présentés en vue d’audit. Le rapport Lineage distinct reste désactivé tant qu’un endpoint dédié n’est pas configuré et documenté.
+9. **LLM/SLM Gateway & Service Health** : le test `/health` observe une réponse HTTP réelle et l’action explicite sur le chemin `/capabilities` demande les modèles/capacités réellement actifs. Aucun modèle par défaut n’est présumé disponible.
+
+### Sécurité, navigateur et CORS
+
+L’interface appelle directement les URLs configurées depuis le navigateur. Les endpoints doivent permettre l’origine Preview et gérer le preflight CORS, surtout pour les appels multipart et Bearer. HTTPS est requis hors `localhost`/`127.0.0.1` de développement pour tous les appels, y compris multipart. Le jeton Bearer optionnel saisi dans l’interface reste en mémoire, il n’est pas conservé dans le localStorage. Ne collez pas de clé de production dans le navigateur : un proxy backend doit protéger les secrets, l’identité, les en-têtes secrets et les autorisations avant toute mise en production.
+
+## Référence visuelle
+
+La structure compacte, la navigation persistante, les surfaces claires, la hiérarchie analytique et les contrôles discrets reprennent l’esprit de Corbel. La palette ivoire/charbon et l’indigo propre à SentiMind remplacent les données commerciales et couleurs de la référence. Les panneaux restent vides tant qu’aucune donnée réelle n’existe ; les statuts verts n’apparaissent qu’après une réponse de santé effective.

@@ -16,7 +16,16 @@ function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
+      <Route path="/" component={Home} />
+      <Route path="/surveys" component={Home} />
+      <Route path="/ingestion" component={Home} />
+      <Route path="/scraping" component={Home} />
+      <Route path="/guardrail" component={Home} />
+      <Route path="/intent" component={Home} />
+      <Route path="/quant" component={Home} />
+      <Route path="/nlp" component={Home} />
+      <Route path="/copilot" component={Home} />
+      <Route path="/connections" component={Home} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

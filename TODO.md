@@ -1,0 +1,64 @@
+# TODO — SentiMind Analytics
+
+## 1. Structure de l’application et navigation
+- [x] Construire l’application frontend complète de SentiMind Analytics avec une architecture modulaire, des ports/contrats d’intégration prêts à recevoir de futurs services et backends, zéro donnée fictive cachée ou maquillée et zéro fonctionnalité simulée faisant croire à un vrai calcul.
+- [x] Couvrir le cycle de vie des données d’opinion : création d’enquêtes, ingestion multi-sources, gouvernance/qualité, orchestration par intention, analyse quantitative et qualitative, copilote décisionnel, mode audit et traçabilité de bout en bout.
+- [x] Distinguer visiblement le périmètre cœur/MVP des modules futurs/extensibles, avec navigation cohérente et présentation responsive : densité analytique sur desktop et lecture claire des vues sur mobile.
+- [x] Reprendre l’esprit visuel Corbel après consultation de https://demo.codeandchill.store/corbel/ : hiérarchie claire, surfaces/panneaux sobres, navigation compacte, typographie lisible, états clavier/focus/accessibilité explicites, et identité adaptée à SentiMind.
+
+## 2. Intégrité des données et états de service
+- [x] N’injecter aucun jeu de données factice, faux sondage, fausse statistique, faux score, faux log ou faux rapport comme s’il s’agissait de données/résultats réels.
+- [x] Ne simuler aucun calcul statistique, analyse NLP, scraping, exécution Python ou appel IA lorsqu’aucun service réel n’est connecté.
+- [x] Afficher l’état réel des formulaires, des fichiers choisis/chargés localement, de la validation client, de la configuration des ports API, de leur santé observée, et de toute réponse effectivement reçue d’un service connecté.
+- [x] Pour tout module dépendant d’un backend, moteur, sandbox, base vectorielle ou connecteur, montrer l’état réel de connexion/disponibilité, le contrat typé documenté, le schéma de requête/réponse et un contrôle explicite de configuration/envoi, sans inventer de réponse.
+
+## 3. Module 1 — Survey Creator & Manager
+- [x] Fournir un espace de conception/gestion d’enquêtes et un éditeur de questionnaires avec questions fermées, échelles et questions ouvertes.
+- [x] Gérer les brouillons et publications de manière explicite ; les brouillons créés localement ne sont pas présentés comme publiés.
+- [ ] Prévoir les ports de génération assistée, publication, liens de collecte et récupération de réponses ; fonctions IA/diffusion/collecte avancées clairement futures ou indisponibles sans service réel.
+
+## 4. Module 2 — Ingestion & Auto-Cleaning
+- [x] Fournir sélection/dépôt de fichiers CSV et Excel/XLSX, inspection réelle côté navigateur, aperçu des colonnes et des lignes qui existent dans le fichier sélectionné.
+- [x] Valider la structure du fichier côté client ; offrir la préparation/configuration du nettoyage et de la normalisation sans prétendre exécuter un pipeline serveur absent.
+- [x] Prévoir l’extension vers JSON, PDF, TXT, SQL, connecteurs API, fusion d’en-têtes, gestion avancée des valeurs manquantes/aberrantes, typage automatique et anonymisation PII/RGPD, avec ports d’envoi réels.
+
+## 5. Module 2B — Web Scraping & Social Listening (futur)
+- [x] Présenter le scraping et la veille sociale comme module futur/extensible, non actif par défaut et non connecté comme collecte réelle.
+- [x] Exposer son périmètre prévu : mots-clés/entités/URLs, connecteurs multi-sources, courtoisie/conformité robots.txt, limitation de débit, anonymisation, déduplication et croisement avec les données internes.
+- [ ] Préparer les paramètres/ports sans effectuer ni simuler de scraping ou de collecte.
+
+## 6. Module 2C — Guardrail & gouvernance
+- [x] Présenter diagnostics multi-critères disponibles depuis le service : bruit/spam/réponses vides, biais/couverture, volume/significativité, variabilité/déséquilibre, intégrité linguistique/jargon.
+- [x] Afficher un score de qualité uniquement s’il est réellement retourné par Guardrail ; le seuil de référence 80/100 déclenche une explication/dialogue configurable et ne doit jamais être maquillé en résultat local.
+- [x] Présenter les arbitrages Human-in-the-Loop : nettoyage/pondération, import complémentaire ou enrichissement futur, poursuite forcée avec réserves méthodologiques visibles.
+
+## 7. Module 3 — Intent Engine
+- [x] Permettre la saisie d’une intention en langage naturel et afficher le schéma JSON de requête/réponse attendu.
+- [x] Prévoir l’inspection réelle des métadonnées/profil, l’interprétation d’intention, le plan d’exécution structuré, le graphe/flux de tâches et le routage quantitatif/qualitatif lorsqu’ils sont renvoyés par le service.
+- [x] Représenter les aspects prédéfinis et la découverte hybride uniquement comme paramètres/plans fournis par l’utilisateur ou le moteur, jamais comme résultat local inventé.
+
+## 8. Module 4A — Quantitatif, Sandbox & Self-Healing
+- [x] Préparer l’explorateur pour statistiques descriptives, distributions, croisements, tests d’hypothèses, segmentation/clustering à partir de réponses réelles du moteur uniquement.
+- [x] Afficher code, stack trace, erreurs, correctifs, tentatives et statuts de la boucle Self-Healing seulement à partir du port réel Sandbox/Quant.
+- [ ] Exposer les limites d’exécution et le contrat de sandbox ; ne jamais annoncer comme réalisée une exécution ou une correction qui n’a pas eu lieu.
+
+## 9. Module 4B — NLP/SLM multidimensionnel
+- [x] Exposer la configuration du prétraitement, détection de langue, anonymisation, sarcasme/ironie, ABSA, stance, émotions et vectorisation/RAG.
+- [x] Rendre aspects, polarités/scores, posture, émotions, extraits source et embeddings uniquement si ces résultats proviennent du port réel.
+- [x] Identifier comme évolutions futures les dialectes/régionalismes et boucles MLOps, avec statut exact.
+
+## 10. Module 5 — Copilote, Audit & Data Lineage
+- [ ] Préparer les ports copilote/RAG, les citations sourcées, l’espace conversationnel, la vue scindée Audit et l’export/consultation de rapport Lineage ; aucun résultat/réponse fictif.
+- [ ] Relier les recommandations reçues à leurs preuves statistiques/textuelles, IDs/lignes sources et code réellement exécuté.
+- [ ] Prévoir la traçabilité réelle de l’identité/ingestion, Guardrail/arbitrages, transformations/anonymisation, logs modèles/auto-correction, limites méthodologiques et synthèse sourcée.
+
+## 11. Centre de configuration des ports
+- [x] Fournir des ports/adaptateurs/contrats documentés pour Survey ; Ingestion & Cleaning ; Scraping & Social Listening ; Guardrail & Governance ; Intent Engine ; Quantitative & Sandbox/Self-Healing ; Qualitative NLP/SLM ; Decision Co-Pilot/Audit/Lineage ; LLM/SLM Gateway & Service Health.
+- [ ] Permettre la configuration des URLs de base, chemins d’endpoints, timeouts, activation/capacités et en-têtes nécessaires ; inspecter contrats d’entrée/sortie sans produire de faux retour.
+- [x] Mesurer l’état de santé seulement par requête réelle, différencier non connecté/configuré non vérifié/disponible/indisponible/erreur et exposer la réponse HTTP observée.
+- [x] Ne pas stocker durablement des clés/secrets côté navigateur ; si une information sensible de test est fournie, ne la garder qu’en mémoire de session et expliquer la nécessité d’un backend/proxy sécurisé en production.
+
+## 12. Livraison technique et guide de branchement
+- [x] Fournir un code propre, modulaire, typé et lançable ; routes synchronisées avec `public/manus-routes.json`, diagnostics activés et démarrage/état HTTP vérifiés.
+- [x] Expliquer l’adaptation du style Corbel, l’organisation de la base de code et les étapes concrètes de branchement de chaque port/service réel.
+- [x] Garder les vues futures distinctes, l’accessibilité clavier/focus et les états responsive.

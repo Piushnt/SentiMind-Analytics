@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">SentiMind Analytics</title>
+  <rect width="512" height="512" rx="118" fill="#26252f"/>
+  <circle cx="256" cy="256" r="139" fill="none" stroke="#7772e4" stroke-width="28" stroke-linecap="round" stroke-dasharray="646 228" transform="rotate(-37 256 256)"/>
+  <path d="M343 156c-28-28-61-42-99-42-48 0-83 26-83 65 0 39 31 54 84 66 51 12 87 25 87 67 0 43-38 72-91 72-44 0-82-17-112-50" fill="none" stroke="#f7f7f4" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="17" fill="#f1b65f"/>
+</svg>
