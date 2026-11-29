@@ -24,14 +24,14 @@ Le frontend n’a besoin ni d’un serveur applicatif SentiMind ni d’une base 
 
 - `client/src/App.tsx` déclare les routes principales.
 - `client/src/pages/Home.tsx` compose les routes conditionnelles et garde le hook `usePortState` monté pour partager configuration, santé observée et jeton temporaire entre les vues.
-- `client/src/components/sentimind/AppFrame.tsx` porte la capsule des neuf modules, le dock flottant Paramètres, sa version compacte mobile et les transitions de route ; `Primitives.tsx` regroupe les entêtes, statuts et états vides.
+- `client/src/components/sentimind/AppFrame.tsx` porte la capsule centrale des six modules principaux, le dock vertical NLP/Copilot/Veille/Paramètres, sa variante responsive mobile et les transitions de route ; `Primitives.tsx` regroupe les entêtes, statuts et états vides.
 - `client/src/pages/Overview.tsx` construit le dashboard à partir des métadonnées réellement disponibles en session/localStorage et des états des neuf ports.
 - `client/src/pages/features/` sépare les vues Enquêtes, Ingestion, Connexions et les vues d’analyse sans déplacer leurs opérations vers la coque.
 - `client/src/integrations/use-port-state.ts` conserve l’état commun, la sauvegarde locale, l’invalidation de santé et la protection contre les réponses obsolètes.
 - `client/src/integrations/contracts.ts` expose les types partagés des ports, états de santé, enveloppes d’échange, questionnaires, import et Intent Engine.
 - `client/src/integrations/registry.ts` décrit les neuf ports et rend leurs schémas d’échange consultables dans l’interface.
 - `client/src/integrations/http-client.ts` conserve les URLs/configurations non secrètes dans le localStorage, distingue les états et envoie les requêtes uniquement après activation et action explicite.
-- `client/src/index.css` définit les tokens visuels, les surfaces, la navigation responsive, les états de focus et la réduction de mouvement.
+- `client/src/index.css` définit les tokens neutres et Pastel, les surfaces, le zoom UI à 110 %, la navigation responsive, les animations d’arrivée, les états de focus et la réduction de mouvement.
 - `client/public/sentimind-mark.svg` est le favicon SentiMind ; `app.config.ts` référence le logo durable du projet WebDev.
 - `client/public/manus-routes.json` est le manifeste des routes servi pour la Preview.
 
@@ -39,13 +39,13 @@ Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans l
 
 ## Identité visuelle et navigation
 
-La composition s’inspire du dashboard Corbel (`https://demo.codeandchill.store/corbel/#/dashboard`) et des captures de `UI.zip` : capsule de navigation, titre de page, quatre cartes contrastées, jauge, histogramme et panneau de répartition. Les neuf modules sont dans la capsule ; Paramètres se trouve dans un dock vertical distinct, sans route dupliquée. Sur mobile, la capsule passe sous l’en-tête et défile horizontalement ; le dock devient une capsule compacte. Aucune image, marque ou donnée e-commerce Corbel n’est reprise. Le pictogramme « S » rubané et le wordmark SentiMind restent propres au produit.
+La composition s’inspire du dashboard Corbel (`https://demo.codeandchill.store/corbel/#/dashboard`) et des captures de `UI.zip` : capsule de navigation centrée, titre de page, quatre cartes KPI pastels, jauge, histogramme et panneau de répartition. Les six modules principaux sont dans la capsule ; NLP, Copilot, Veille et Paramètres se trouvent dans un dock vertical distinct, sans route dupliquée. Sur mobile, la capsule passe sous l’en-tête et défile horizontalement ; un dock compact à libellés courts prend sa place dans le flux sous la capsule afin de ne masquer aucune action. L’ensemble de l’interface et des textes est porté à environ 110 %, avec ajustements responsive. Aucune image, marque ou donnée e-commerce Corbel n’est reprise. Le pictogramme « S » rubané et le wordmark SentiMind restent propres au produit.
 
-La référence live Corbel donne le ton principal : fond gris chaud `#EFEFED`, encre `#121212`, surfaces blanc cassé et accents SentiMind réservés. Le thème sombre adapte les surfaces et textes sans modifier le sens des états de service. La bascule clair/sombre et le résumé de connectivité agrégé se trouvent dans Paramètres ; le choix est stocké dans `sentimind.theme.v1` (localStorage). La typographie privilégie Urbanist avec repli système, et les grandes cartes gardent un rayon proche de 20 px.
+La référence live Corbel donne le ton principal : fond gris chaud `#EFEFED`, encre `#121212`, surfaces blanc cassé et choix Appearance > Colour > Pastel activé pour observer la palette. Ses quatre accents vérifiés — bleu `#a9d2f1`, menthe `#a7e1ca`, jaune `#f1e08f` et corail `#f6b4a3` — distinguent les KPI, graphiques et états. Le thème sombre adapte les surfaces et textes sans modifier le sens des états de service. La bascule clair/sombre et le résumé de connectivité agrégé se trouvent dans Paramètres ; le choix est stocké dans `sentimind.theme.v1` (localStorage). La typographie privilégie Urbanist avec repli système, et les grandes cartes gardent un rayon proche de 20 px.
 
 La vue d’ensemble affiche quatre mesures factuelles : source de session, ports activés/configurés (sans assimiler configuration et disponibilité), brouillons locaux et ports disponibles après vérification réelle. Recharts présente une jauge de proportion des ports disponibles, un histogramme des états observés des neuf ports et, si des brouillons ont des questions, le nombre réel de questions par type. Ces visualisations n’inventent ni historique, ni projection, ni résultat d’analyse ; elles affichent des états vides explicites lorsque les objets requis manquent. Les sources et brouillons réellement présents restent listés plus bas.
 
-Les transitions de route utilisent une entrée/sortie discrète (environ 240 ms), respectent `prefers-reduced-motion` et ne suggèrent aucun calcul ni aucune connexion. La navigation conserve le focus visible, les libellés, `aria-current`, le clavier et l’accès à toutes les routes.
+Les transitions de route utilisent une entrée/sortie discrète (environ 240 ms) et chaque vue ainsi que ses panneaux principaux ont une arrivée progressive, respectent `prefers-reduced-motion` et ne suggèrent aucun calcul ni aucune connexion. La navigation conserve le focus visible, les libellés, `aria-current`, le clavier et l’accès à toutes les routes.
 
 ## Branchement d’un service réel
 

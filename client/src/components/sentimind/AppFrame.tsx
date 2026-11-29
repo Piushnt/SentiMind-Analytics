@@ -6,7 +6,7 @@ import {
   Workflow, type LucideIcon,
 } from "lucide-react";
 
- type NavigationItem = {
+type NavigationItem = {
   id: string;
   label: string;
   compact: string;
@@ -21,9 +21,12 @@ const navigationItems: NavigationItem[] = [
   { id: "/guardrail", label: "Qualité & gouvernance", compact: "Qualité", icon: ShieldCheck, phase: "MVP" },
   { id: "/intent", label: "Intention", compact: "Intention", icon: Workflow, phase: "MVP" },
   { id: "/quant", label: "Quantitatif", compact: "Quant", icon: FileChartColumn, phase: "MVP" },
-  { id: "/nlp", label: "NLP qualitatif", compact: "NLP", icon: MessageSquareText, phase: "MVP" },
-  { id: "/copilot", label: "Copilote & audit", compact: "Copilote", icon: Bot, phase: "MVP" },
+];
+const utilityItems: NavigationItem[] = [
+  { id: "/nlp", label: "NLP qualitatif", compact: "NLP", icon: MessageSquareText },
+  { id: "/copilot", label: "Copilote & audit", compact: "Copilote", icon: Bot },
   { id: "/scraping", label: "Veille web", compact: "Veille", icon: Globe2, phase: "Futur" },
+  { id: "/connections", label: "Paramètres", compact: "Paramètres", icon: Settings2 },
 ];
 
 export function AppFrame({ path, navigate, children }: {
@@ -54,13 +57,17 @@ export function AppFrame({ path, navigate, children }: {
       <span className="topbar-spacer" aria-hidden="true"/>
     </header>
 
-    <nav className={`utility-rail ${path === "/connections" ? "active" : ""}`} aria-label="Navigation des paramètres">
-      <span className="rail-mark" aria-hidden="true">S</span>
-      <span className="rail-divider" aria-hidden="true"/>
-      <button className={`rail-link ${path === "/connections" ? "active" : ""}`} onClick={() => navigate("/connections")} aria-label="Paramètres" aria-current={path === "/connections" ? "page" : undefined} title="Paramètres">
-        <Settings2 size={18} strokeWidth={1.8}/><span>Paramètres</span>
-      </button>
-    </nav>
+      <nav className={`utility-rail ${utilityItems.some((item) => item.id === path) ? "active" : ""}`} aria-label="Navigation des modules complémentaires et paramètres">
+        <span className="rail-mark" aria-hidden="true">S</span>
+        <span className="rail-divider" aria-hidden="true"/>
+        {utilityItems.map((item, index) => {
+          const Icon = item.icon;
+          const active = path === item.id;
+          return <button key={item.id} className={`rail-link ${active ? "active" : ""} ${item.phase === "Futur" ? "future-rail-link" : ""} ${index === utilityItems.length - 1 ? "rail-settings-link" : ""}`} onClick={() => navigate(item.id)} aria-label={item.label} aria-current={active ? "page" : undefined} title={item.label}>
+            <Icon size={18} strokeWidth={1.8}/><span>{item.compact}</span>
+          </button>;
+        })}
+      </nav>
 
     <div className="app-body">
       <main id="main-content" className="main-content" tabIndex={-1}>
