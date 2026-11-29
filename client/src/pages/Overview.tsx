@@ -1,7 +1,7 @@
 import {
-  Activity, ArrowRight, Bot, Boxes, Check, ClipboardList, Database,
-  FileChartColumn, FileText, Globe2, Inbox, MessageSquareText, Network,
-  Plus, ShieldCheck, Upload, Workflow, type LucideIcon,
+  Activity, ArrowRight, Check, ClipboardList, Database,
+  FileChartColumn, FileText, Inbox, MessageSquareText, Network,
+  ShieldCheck, Upload, Workflow, type LucideIcon,
 } from "lucide-react";
 import type { PortHealth, PortId, SurveyDraft } from "../integrations/contracts";
 import { PORTS } from "../integrations/registry";
@@ -30,19 +30,9 @@ function getDrafts(): SurveyDraft[] {
   } catch { return []; }
 }
 
-const modules: Array<{ path: string; title: string; summary: string; icon: LucideIcon; phase: "MVP" | "Futur" }> = [
-  { path: "/surveys", title: "Enquêtes", summary: "Composer et gérer les brouillons", icon: ClipboardList, phase: "MVP" },
-  { path: "/ingestion", title: "Ingestion", summary: "Inspecter un fichier choisi", icon: Inbox, phase: "MVP" },
-  { path: "/guardrail", title: "Gouvernance", summary: "Demander un diagnostic réel", icon: ShieldCheck, phase: "MVP" },
-  { path: "/intent", title: "Intention", summary: "Formuler une question métier", icon: Workflow, phase: "MVP" },
-  { path: "/quant", title: "Quantitatif", summary: "Préparer une requête au moteur", icon: FileChartColumn, phase: "MVP" },
-  { path: "/nlp", title: "NLP qualitatif", summary: "Choisir les dimensions à demander", icon: MessageSquareText, phase: "MVP" },
-  { path: "/copilot", title: "Copilote & audit", summary: "Relier les réponses à leurs preuves", icon: Bot, phase: "MVP" },
-  { path: "/scraping", title: "Veille web", summary: "Périmètre futur, collecte inactive", icon: Globe2, phase: "Futur" },
-];
 const portIcons: Record<PortId, LucideIcon> = {
-  survey: ClipboardList, ingestion: Inbox, scraping: Globe2, guardrail: ShieldCheck,
-  intent: Workflow, quant: FileChartColumn, nlp: MessageSquareText, copilot: Bot, gateway: Network,
+  survey: ClipboardList, ingestion: Inbox, scraping: Network, guardrail: ShieldCheck,
+  intent: Workflow, quant: FileChartColumn, nlp: MessageSquareText, copilot: Activity, gateway: Network,
 };
 
 export default function Overview({ navigate, configs, health }: OverviewProps) {
@@ -58,7 +48,7 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
   ];
 
   return <>
-    <SectionHeader eyebrow="ESPACE DE TRAVAIL" title="Vue d’ensemble" description="Un aperçu fidèle de vos sources, de vos brouillons et des services réellement observés." action={<button className="button button-primary" onClick={() => navigate("/ingestion")}><Plus size={15}/>{dataset ? "Ajouter une source" : "Importer des données"}</button>}/>
+    <SectionHeader eyebrow="ESPACE DE TRAVAIL" title="Vue d’ensemble" description="Un aperçu fidèle de vos sources, de vos brouillons et des services réellement observés." action={<button className="button button-primary" onClick={() => navigate(dataset ? "/intent" : "/ingestion")}>{dataset ? <Workflow size={15}/> : <Upload size={15}/>} {dataset ? "Continuer vers l’intention" : "Importer des données"}<ArrowRight size={14}/></button>}/>
 
     <section className="overview-metrics" aria-label="Indicateurs réels de l’espace de travail">
       {metrics.map(({ label, value, detail, icon: Icon, tone }) => <article className="metric-card" key={label}>
@@ -75,9 +65,7 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
           <h2>{dataset ? "Vos données, gardées à leur source." : "La preuve avant la conclusion."}</h2>
           <p>{dataset ? `${dataset.fileName} a été inspecté localement. Aucun résultat d’analyse n’est affiché tant qu’un service réel ne l’a pas retourné.` : "Importez une source réelle ou configurez un service. Les analyses n’apparaîtront qu’à partir de réponses effectivement reçues."}</p>
         </div>
-        <div className="feature-footer"><span><Database size={14}/>{dataset ? `${dataset.rowCount.toLocaleString("fr-FR")} lignes · ${dataset.headers.length} colonnes inspectées` : "Aucune source de session"}</span>
-          <button className="button button-light" onClick={() => navigate(dataset ? "/intent" : "/ingestion")}>{dataset ? "Définir une intention" : "Choisir une source"}<ArrowRight size={14}/></button>
-        </div>
+        <div className="feature-footer"><span><Database size={14}/>{dataset ? `${dataset.rowCount.toLocaleString("fr-FR")} lignes · ${dataset.headers.length} colonnes inspectées` : "Aucune source de session"}</span></div>
       </section>
 
       <section className="panel overview-services">
@@ -87,27 +75,20 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
           const config = configs[port.id];
           const status = health[port.id] ?? portReadiness(config);
           const Icon = portIcons[port.id];
-          return <button className="overview-port" key={port.id} onClick={() => navigate("/connections")} title={`${port.name} — ${status.detail ?? ""}`}>
+          return <article className="overview-port" key={port.id} title={`${port.name} — ${status.detail ?? ""}`}>
             <span className="overview-port-top"><span className="overview-port-icon"><Icon size={15}/></span><span className="overview-port-name">{port.shortName}</span></span>
             <StatePill state={status.state}/>
-          </button>;
+          </article>;
         })}</div>
       </section>
     </div>
 
-    <section className="panel overview-modules">
-      <div className="panel-header"><div><span className="eyebrow">VOTRE PARCOURS</span><h2>Modules d’analyse</h2></div><span className="muted-caption">Chaque étape attend ses données ou son service réel.</span></div>
-      <div className="overview-module-grid">{modules.map(({ path, title, summary, icon: Icon, phase }) => <button className="overview-module-card" key={path} onClick={() => navigate(path)}>
-        <span className="overview-module-icon"><Icon size={17}/></span><span className="overview-module-copy"><strong>{title}</strong><small>{summary}</small></span><span className={`tag ${phase === "Futur" ? "tag-future" : "tag-mvp"}`}>{phase}</span><ArrowRight className="module-arrow" size={14}/>
-      </button>)}</div>
-    </section>
-
     <div className="overview-lower-grid">
       <section className="panel workspace-data-panel"><div className="panel-header"><div><span className="eyebrow">DONNÉES DE SESSION</span><h2>Sources sélectionnées</h2></div><FileText size={17} className="panel-symbol"/></div>
-        {dataset ? <div className="dataset-row"><span className="dataset-file"><FileText size={17}/></span><div className="dataset-info"><strong>{dataset.fileName}</strong><span>{dataset.rowCount.toLocaleString("fr-FR")} ligne(s) · {dataset.headers.length} colonne(s) · métadonnées conservées en session</span></div><StatePill state="configured-unverified" label="Locale"/></div> : <EmptyState icon={Database} title="Aucune source de session" detail="Une source apparaîtra après sélection et inspection réelle d’un CSV ou XLSX." action={<button className="button button-secondary" onClick={() => navigate("/ingestion")}><Upload size={14}/>Sélectionner un fichier</button>}/>}
+        {dataset ? <div className="dataset-row"><span className="dataset-file"><FileText size={17}/></span><div className="dataset-info"><strong>{dataset.fileName}</strong><span>{dataset.rowCount.toLocaleString("fr-FR")} ligne(s) · {dataset.headers.length} colonne(s) · métadonnées conservées en session</span></div><StatePill state="configured-unverified" label="Locale"/></div> : <EmptyState icon={Database} title="Aucune source de session" detail="Une source apparaîtra après sélection et inspection réelle d’un CSV ou XLSX."/>}
       </section>
       <section className="panel workspace-drafts-panel"><div className="panel-header"><div><span className="eyebrow">STOCKAGE DU NAVIGATEUR</span><h2>Brouillons d’enquête</h2></div><span className="count-badge">{drafts.length}</span></div>
-        {drafts.length ? <div className="workspace-record-list">{drafts.slice(0, 3).map((draft) => <article className="workspace-record" key={draft.id}><span className="record-icon"><ClipboardList size={15}/></span><div><strong>{draft.title}</strong><small>{draft.questions.length} question(s) · modifié le {new Date(draft.updatedAt).toLocaleDateString("fr-FR")}</small></div><button className="icon-button small" onClick={() => navigate("/surveys")} aria-label={`Ouvrir le brouillon ${draft.title}`}><ArrowRight size={14}/></button></article>)}</div> : <EmptyState icon={ClipboardList} title="Aucun brouillon local" detail="Les enquêtes créées apparaîtront ici uniquement après leur enregistrement dans ce navigateur." action={<button className="button button-secondary" onClick={() => navigate("/surveys")}><Plus size={14}/>Créer une enquête</button>}/>}
+        {drafts.length ? <div className="workspace-record-list">{drafts.slice(0, 3).map((draft) => <article className="workspace-record" key={draft.id}><span className="record-icon"><ClipboardList size={15}/></span><div><strong>{draft.title}</strong><small>{draft.questions.length} question(s) · modifié le {new Date(draft.updatedAt).toLocaleDateString("fr-FR")}</small></div></article>)}</div> : <EmptyState icon={ClipboardList} title="Aucun brouillon local" detail="Les enquêtes créées apparaîtront ici uniquement après leur enregistrement dans ce navigateur."/>}
       </section>
     </div>
     <p className="overview-footnote"><Check size={13}/>Aucun graphique ni résultat analytique n’est calculé localement.</p>

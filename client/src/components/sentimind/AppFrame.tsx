@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Activity, Bot, Boxes, ClipboardList, Database, FileChartColumn, Globe2,
-  Layers3, Menu, MessageSquareText, Network, Settings2, ShieldCheck,
-  Workflow, X, type LucideIcon,
+  Activity, Bot, ClipboardList, Database, FileChartColumn, Globe2,
+  Layers3, MessageSquareText, Moon, Network, ShieldCheck, Sun,
+  Workflow, type LucideIcon,
 } from "lucide-react";
 import type { PortConfigs } from "../../integrations/http-client";
 
@@ -13,6 +13,9 @@ type NavigationItem = {
   icon: LucideIcon;
   phase?: string;
 };
+
+type Theme = "light" | "dark";
+const THEME_KEY = "sentimind.theme.v1";
 
 const navigationItems: NavigationItem[] = [
   { id: "/", label: "Vue d’ensemble", compact: "Accueil", icon: Layers3 },
@@ -27,17 +30,13 @@ const navigationItems: NavigationItem[] = [
   { id: "/connections", label: "Ports & connexions", compact: "Ports", icon: Network },
 ];
 
-const railItems: Array<{ id: string; label: string; icon: LucideIcon }> = [
-  { id: "/", label: "Espace de travail", icon: Layers3 },
-  { id: "/intent", label: "Analyse", icon: Activity },
-  { id: "/scraping", label: "Extensions", icon: Boxes },
-  { id: "/connections", label: "Configuration", icon: Settings2 },
-];
-const railTargetByPath: Record<string, string> = {
-  "/": "/", "/surveys": "/", "/ingestion": "/",
-  "/intent": "/intent", "/guardrail": "/intent", "/quant": "/intent", "/nlp": "/intent", "/copilot": "/intent",
-  "/scraping": "/scraping", "/connections": "/connections",
-};
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
 
 export function AppFrame({ path, navigate, children, configs }: {
   path: string;
@@ -45,37 +44,33 @@ export function AppFrame({ path, navigate, children, configs }: {
   children: ReactNode;
   configs: PortConfigs;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(readTheme);
   const configured = Object.values(configs).filter((config) => config.enabled && config.baseUrl.trim()).length;
 
   useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [menuOpen]);
-
-  const go = (target: string) => {
-    navigate(target);
-    setMenuOpen(false);
-  };
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // The selected theme remains active for this page even if browser storage is unavailable.
+    }
+  }, [theme]);
 
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={() => go("/")} aria-label="SentiMind Analytics, vue d’ensemble">
+      <button className="brand" onClick={() => navigate("/")} aria-label="SentiMind Analytics, vue d’ensemble">
         <span className="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 40 40"><path d="M28.5 12.5c-2.2-2.4-5-3.6-8.5-3.6-4.4 0-7.5 2.4-7.5 6s2.8 4.9 7.6 6c4.7 1.1 8.1 2.2 8.1 6.2 0 3.9-3.5 6.5-8.3 6.5-4 0-7.5-1.6-10.2-4.6" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M8.8 12.7a13.7 13.7 0 0 1 22.1-4.1" fill="none" stroke="#A2D4E6" strokeWidth="1.7" strokeLinecap="round"/><circle cx="20" cy="20" r="2.2" fill="#A2D4E6"/></svg>
         </span>
         <span className="brand-name">senti<span>mind</span><small>ANALYTICS</small></span>
       </button>
 
-      <nav id="mobile-navigation" className={`primary-navigation ${menuOpen ? "navigation-open" : ""}`} aria-label="Navigation principale">
+      <nav className="primary-navigation" aria-label="Navigation principale">
         {navigationItems.map((item) => {
           const Icon = item.icon;
           const active = path === item.id;
-          return <button key={item.id} className={`primary-nav-link ${active ? "active" : ""} ${item.phase === "Futur" ? "future-nav-link" : ""}`} onClick={() => go(item.id)} aria-label={item.label} aria-current={active ? "page" : undefined} title={item.label}>
+          return <button key={item.id} className={`primary-nav-link ${active ? "active" : ""} ${item.phase === "Futur" ? "future-nav-link" : ""}`} onClick={() => navigate(item.id)} aria-label={item.label} aria-current={active ? "page" : undefined} title={item.label}>
             <Icon size={14} strokeWidth={1.8}/><span>{item.compact}</span>
           </button>;
         })}
@@ -85,24 +80,13 @@ export function AppFrame({ path, navigate, children, configs }: {
         <span className="top-status" aria-label={`${configured} port${configured === 1 ? "" : "s"} activé${configured === 1 ? "" : "s"} et configuré${configured === 1 ? "" : "s"}`}>
           <Activity size={13}/><span>{configured ? `${configured} configuré${configured > 1 ? "s" : ""}` : "Non connecté"}</span>
         </span>
-        <button className="icon-button" onClick={() => go("/connections")} aria-label="Ouvrir les connexions"><Settings2 size={16}/></button>
-        <button className="menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-controls="mobile-navigation" aria-label={menuOpen ? "Fermer la navigation" : "Ouvrir la navigation"}>
-          {menuOpen ? <X size={18}/> : <Menu size={18}/>}
+        <button className="theme-toggle" type="button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Thème sombre actif" : "Thème clair actif"}>
+          {theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}
         </button>
       </div>
     </header>
 
-    {menuOpen && <button className="navigation-backdrop" aria-label="Fermer la navigation" onClick={() => setMenuOpen(false)}/>}
     <div className="app-body">
-      <aside className="sidebar" aria-label="Accès rapides">
-        <nav className="sidebar-rail" aria-label="Raccourcis">
-          {railItems.map((item) => {
-            const Icon = item.icon;
-            const active = railTargetByPath[path] === item.id;
-            return <button key={item.id} className={`rail-link ${active ? "active" : ""}`} onClick={() => go(item.id)} aria-label={item.label} title={item.label} aria-current={active ? "page" : undefined}><Icon size={18} strokeWidth={1.8}/></button>;
-          })}
-        </nav>
-      </aside>
       <main id="main-content" className="main-content" tabIndex={-1}>{children}</main>
     </div>
   </div>;
