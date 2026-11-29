@@ -58,13 +58,11 @@ export function AppFrame({ path, navigate, children }: {
     </header>
 
       <nav className={`utility-rail ${utilityItems.some((item) => item.id === path) ? "active" : ""}`} aria-label="Navigation des modules complémentaires et paramètres">
-        <span className="rail-mark" aria-hidden="true">S</span>
-        <span className="rail-divider" aria-hidden="true"/>
         {utilityItems.map((item, index) => {
           const Icon = item.icon;
           const active = path === item.id;
-          return <button key={item.id} className={`rail-link ${active ? "active" : ""} ${item.phase === "Futur" ? "future-rail-link" : ""} ${index === utilityItems.length - 1 ? "rail-settings-link" : ""}`} onClick={() => navigate(item.id)} aria-label={item.label} aria-current={active ? "page" : undefined} title={item.label}>
-            <Icon size={18} strokeWidth={1.8}/><span>{item.compact}</span>
+          return <button key={item.id} className={`rail-link ${active ? "active" : ""} ${item.phase === "Futur" ? "future-rail-link" : ""} ${index === utilityItems.length - 1 ? "rail-settings-link" : ""}`} onClick={() => navigate(item.id)} aria-label={item.label} aria-current={active ? "page" : undefined}>
+            <Icon size={18} strokeWidth={1.8}/>
           </button>;
         })}
       </nav>
