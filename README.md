@@ -23,7 +23,11 @@ Le frontend n’a besoin ni d’un serveur applicatif SentiMind ni d’une base 
 ## Structure
 
 - `client/src/App.tsx` déclare les routes principales.
-- `client/src/pages/Home.tsx` compose la coque de navigation, les vues par module, les formulaires spécialisés et les états d’attente/connexion.
+- `client/src/pages/Home.tsx` compose les routes conditionnelles et garde le hook `usePortState` monté pour partager configuration, santé observée et jeton temporaire entre les vues.
+- `client/src/components/sentimind/AppFrame.tsx` porte l’en-tête Corbel, la navigation capsule, le rail flottant et le menu mobile ; `Primitives.tsx` regroupe les entêtes, statuts et états vides.
+- `client/src/pages/Overview.tsx` construit le dashboard à partir des métadonnées réellement disponibles en session/localStorage et des états des neuf ports.
+- `client/src/pages/features/` sépare les vues Enquêtes, Ingestion, Connexions et les vues d’analyse sans déplacer leurs opérations vers la coque.
+- `client/src/integrations/use-port-state.ts` conserve l’état commun, la sauvegarde locale, l’invalidation de santé et la protection contre les réponses obsolètes.
 - `client/src/integrations/contracts.ts` expose les types partagés des ports, états de santé, enveloppes d’échange, questionnaires, import et Intent Engine.
 - `client/src/integrations/registry.ts` décrit les neuf ports et rend leurs schémas d’échange consultables dans l’interface.
 - `client/src/integrations/http-client.ts` conserve les URLs/configurations non secrètes dans le localStorage, distingue les états et envoie les requêtes uniquement après activation et action explicite.
@@ -35,13 +39,13 @@ Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans l
 
 ## Identité visuelle et navigation
 
-La refonte reprend l’architecture SaaS compacte observée page par page dans le preview Corbel — en-tête d’espace de travail, rail d’icônes, navigation nommée, titre et commandes de page, puis cartes et formulaires contextuels — sans reprendre sa marque ni son contenu e-commerce. Le pictogramme « S » rubané et le wordmark SentiMind sont propres au produit.
+La composition vise directement le dashboard Corbel (`https://demo.codeandchill.store/corbel/#/dashboard`) et les captures de `UI.zip` : capsule de navigation supérieure, rail flottant, titre de page, quatre cartes de synthèse, puis panneaux en proportions proches du layout de référence. Les six captures Corbel ont été consultées ; aucune marque ou donnée e-commerce n’est reprise. Le pictogramme « S » rubané et le wordmark SentiMind restent propres au produit.
 
-La palette vient de `princ.png` : fond `#F2F5F8`, bleu profond signature `#173F5F`, bleu encre `#152939`, tons de lecture `#4B687C` / `#94B3C1`, surfaces poudre `#DFEBF1`, `#DBE6F0`, `#C2DAEB`, `#D6E5F1`, `#E9F2F6`, `#EDF4F7`, `#CEDEEC`, `#CFE4F2`, et aqua `#9FDCE0`, `#93C7DA`, `#A1CDEC`. Vert, ambre et rouge sont réservés aux statuts sémantiques appropriés.
+`princ.png` est une capture du thème Ocean de Corbel. Les tokens reprennent ses tons dominants : fond `#F3F6F9`, surfaces blanches, bleu profond signature `#173F5F`, aqua `#A2D4E6`, bleus poudre `#C8DCEC`, `#D7E5F1`, `#DFEBF1` et `#EDF4F7`. La typographie privilégie Urbanist (33 px environ pour le titre principal) avec repli système, et les grandes cartes emploient un rayon proche de 22 px. Vert, ambre et rouge restent réservés aux états de service réellement observés.
 
-La vue d’ensemble utilise uniquement des compteurs observables par ce navigateur : source présente dans la session, ports configurés localement et brouillons locaux. Ils ne représentent ni des résultats analytiques ni des services joignables. Les autres pages conservent des états vides explicites jusqu’à la réception de données ou d’une réponse réelle.
+La vue d’ensemble affiche quatre mesures bornées aux faits : source de session, ports activés/configurés (sans assimiler configuration et disponibilité), brouillons locaux et ports disponibles après vérification réelle. La grille des neuf ports distingue les états configurés/non vérifiés/disponibles/indisponibles/erreur ; les autres panneaux listent des modules, sources et brouillons réellement présents. Aucun graphe ou résultat analytique n’est calculé localement ; les autres pages conservent des états vides explicites jusqu’à la réception d’une réponse réelle.
 
-Les transitions de navigation, de survol et de sélection sont courtes (environ 200 ms). Le mouvement orbital décoratif du bandeau n’indique pas une exécution métier ; toutes les animations sont neutralisées selon `prefers-reduced-motion`. Le menu mobile s’ouvre en tiroir, se ferme par clic ou avec Échap, et les commandes restent utilisables au clavier avec focus visible.
+Les transitions de navigation, de survol et de sélection restent courtes (environ 200 ms) et décoratives ; elles ne suggèrent aucun calcul ni aucune connexion. `prefers-reduced-motion` est respecté. La navigation mobile s’ouvre en panneau avec backdrop, se ferme par clic ou Échap, et conserve focus visible, libellés, `aria-current`/`aria-expanded` et accès à toutes les routes.
 
 ## Branchement d’un service réel
 
