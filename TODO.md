@@ -1,5 +1,6 @@
 # TODO — SentiMind Analytics
 
+## 13. Navigation, thèmes et parcours allégés
 - [x] « Inspire toi des couleur de https://demo.codeandchill.store/corbel/#/dashboard (oublie les images) pour toute l'app et de sa naviguation mobile pour l'applique à notre app. » Palette neutre gris chaud `#EFEFED`, encre `#121212` et surfaces ivoire adaptées sur toute l’interface ; aucun visuel Corbel n’est repris. Sur mobile, la capsule passe sous l’en-tête et défile horizontalement ; le dock compact NLP/Copilot/Veille/Paramètres se place dans le flux.
 - [x] « Inspecte aussi dans les navbars les lien en trop car y'a des sessions qui sont dans les deux navbar » Accueil, Enquêtes, Ingestion, Qualité, Intention et Quantitatif sont chacun une seule fois dans la capsule ; NLP, Copilot, Veille et Paramètres sont chacun une seule fois dans le dock vertical. Les dix routes sont répertoriées dans le manifeste, qui renvoie HTTP 200.
 - [x] « implemente un mode sombre en plus du claire. » Le contrôle de thème est dans Paramètres ; son choix est conservé localement et s’applique aux surfaces, textes et champs sans modifier les couleurs métier des statuts.
