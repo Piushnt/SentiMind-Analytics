@@ -1,7 +1,7 @@
 import { Activity, ArrowRight, ClipboardList, Database, FileChartColumn, Upload, Workflow } from "lucide-react";
 import { motion } from "framer-motion";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { PortHealth, SurveyDraft } from "../integrations/contracts";
+import type { PortHealth, SurveyDraft, SurveyQuestion } from "../integrations/contracts";
 import { PORTS } from "../integrations/registry";
 import { portReadiness, type PortConfigs } from "../integrations/http-client";
 import { EmptyState, SectionHeader } from "../components/sentimind/Primitives";
@@ -10,7 +10,23 @@ type OverviewProps = { navigate: (path: string) => void; configs: PortConfigs; h
 type DatasetMeta = { fileName: string; rowCount: number; headers: string[] };
 const colors = ["#121212", "#555550", "#aaa9a4", "#dededb"];
 function getDataset(): DatasetMeta | null { try { const raw = sessionStorage.getItem("sentimind.dataset.meta"); if (!raw) return null; const v: unknown = JSON.parse(raw); if (!v || typeof v !== "object" || Array.isArray(v)) return null; const r = v as Record<string, unknown>; return typeof r.fileName === "string" && typeof r.rowCount === "number" && Array.isArray(r.headers) ? { fileName: r.fileName, rowCount: r.rowCount, headers: r.headers.filter((x): x is string => typeof x === "string") } : null; } catch { return null; } }
-function getDrafts(): SurveyDraft[] { try { const v: unknown = JSON.parse(localStorage.getItem("sentimind.surveys.v1") ?? "[]"); return Array.isArray(v) ? v.filter((x): x is SurveyDraft => !!x && typeof x === "object" && (x as SurveyDraft).state === "draft") : []; } catch { return []; } }
+function getDrafts(): SurveyDraft[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem("sentimind.surveys.v1") ?? "[]");
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((entry): SurveyDraft[] => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+      const record = entry as Record<string, unknown>;
+      if (record.state !== "draft" || typeof record.id !== "string" || typeof record.title !== "string" || typeof record.updatedAt !== "string" || !Array.isArray(record.questions)) return [];
+      const questions = record.questions.filter((question): question is SurveyQuestion => {
+        if (!question || typeof question !== "object" || Array.isArray(question)) return false;
+        const type = (question as Record<string, unknown>).type;
+        return type === "choice" || type === "scale" || type === "open";
+      });
+      return [{ ...(record as unknown as SurveyDraft), questions }];
+    });
+  } catch { return []; }
+}
 
 export default function Overview({ navigate, configs, health }: OverviewProps) {
   const dataset = getDataset(); const drafts = getDrafts();
@@ -25,7 +41,7 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
     { name: "Non configuré", total: states.filter((x) => x.state === "not-configured").length },
   ];
   const questionTypes = [{ name: "Choix", total: 0 }, { name: "Échelle", total: 0 }, { name: "Ouverte", total: 0 }];
-  drafts.forEach((d) => d.questions.forEach((q) => { const i = q.type === "choice" ? 0 : q.type === "scale" ? 1 : 2; questionTypes[i].total++; }));
+  drafts.forEach((d) => d.questions.forEach((q) => { if (q.type === "choice") questionTypes[0].total++; else if (q.type === "scale") questionTypes[1].total++; else if (q.type === "open") questionTypes[2].total++; }));
   const metrics = [
     { label: "Sources de session", value: dataset ? "1" : "0", detail: dataset?.fileName ?? "Aucune source sélectionnée", dark: true, icon: Database },
     { label: "Ports configurés", value: String(configured), detail: `Sur ${PORTS.length} ports`, dark: false, icon: Activity },
