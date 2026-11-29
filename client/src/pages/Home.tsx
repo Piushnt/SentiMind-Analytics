@@ -24,6 +24,17 @@ const navItems: Array<{ id: string; label: string; icon: LucideIcon; group: "wor
   { id: "/scraping", label: "Veille web", icon: Globe2, group: "future", phase: "Futur" },
   { id: "/connections", label: "Ports & connexions", icon: Network, group: "future" },
 ];
+const railItems: Array<{ id: string; label: string; icon: LucideIcon }> = [
+  { id: "/", label: "Espace de travail", icon: Layers3 },
+  { id: "/intent", label: "Analyse", icon: Workflow },
+  { id: "/scraping", label: "Extensions", icon: Globe2 },
+  { id: "/connections", label: "Configuration", icon: Settings2 },
+];
+const railTargetByPath: Record<string, string> = {
+  "/": "/", "/surveys": "/", "/ingestion": "/",
+  "/intent": "/intent", "/guardrail": "/intent", "/quant": "/intent", "/nlp": "/intent", "/copilot": "/intent",
+  "/scraping": "/scraping", "/connections": "/connections",
+};
 const titleByPath = Object.fromEntries(navItems.map((item) => [item.id, item.label]));
 const SURVEY_KEY = "sentimind.surveys.v1";
 const sizeLabel = (bytes: number) => bytes < 1024 ? `${bytes} o` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} Ko` : `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
@@ -97,16 +108,25 @@ function AppFrame({ path, navigate, children, configs }: { path: string; navigat
   const [menuOpen, setMenuOpen] = useState(false);
   const groups = [{ key: "workspace", title: "ESPACE DE TRAVAIL" }, { key: "analysis", title: "ANALYSE" }, { key: "future", title: "EXTENSIONS" }] as const;
   const connected = Object.values(configs).filter((config) => config.enabled && config.baseUrl).length;
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
   return <div className="app-shell">
-    <header className="topbar"><button className="brand" onClick={() => navigate("/")} aria-label="SentiMind, vue d’ensemble"><span className="brand-mark"><span /></span><span className="brand-name">senti<span>mind</span><small>ANALYTICS</small></span></button>
-      <div className="workspace-switch"><span className="workspace-glyph">S</span><span>Mon espace</span><ChevronDown size={14} /></div>
+    <header className="topbar"><button className="brand" onClick={() => navigate("/")} aria-label="SentiMind, vue d’ensemble"><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M28.5 12.5c-2.2-2.4-5-3.6-8.5-3.6-4.4 0-7.5 2.4-7.5 6s2.8 4.9 7.6 6c4.7 1.1 8.1 2.2 8.1 6.2 0 3.9-3.5 6.5-8.3 6.5-4 0-7.5-1.6-10.2-4.6" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M8.8 12.7a13.7 13.7 0 0 1 22.1-4.1" fill="none" stroke="#9FDCE0" strokeWidth="1.7" strokeLinecap="round"/><circle cx="20" cy="20" r="2.2" fill="#9FDCE0"/></svg></span><span className="brand-name">senti<span>mind</span><small>ANALYTICS</small></span></button>
+      <div className="workspace-switch" aria-label="Espace de travail actuel"><span className="workspace-glyph">S</span><span>Mon espace</span></div>
       <div className="topbar-right"><span className="top-status"><CircleDot size={11} />{connected ? `${connected} port${connected > 1 ? "s" : ""} configuré${connected > 1 ? "s" : ""}` : "Aucun service connecté"}</span><button className="icon-button" onClick={() => navigate("/connections")} aria-label="Ouvrir les connexions"><Settings2 size={17} /></button><button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-controls="main-navigation" aria-label={menuOpen ? "Fermer la navigation" : "Ouvrir la navigation"}>{menuOpen ? <X size={19} /> : <Menu size={19} />}</button></div>
     </header>
     <div className={`app-body ${menuOpen ? "menu-open" : ""}`}>
+      {menuOpen && <button className="sidebar-backdrop" aria-label="Fermer la navigation" onClick={() => setMenuOpen(false)} />}
       <aside id="main-navigation" className="sidebar" aria-label="Navigation principale">
-        <div className="sidebar-caption">PLATEFORME</div>
-        {groups.map((group) => <div className="nav-group" key={group.key}><div className="sidebar-caption group-caption">{group.title}</div>{navItems.filter((item) => item.group === group.key).map((item) => { const Icon = item.icon; return <button key={item.id} className={`nav-item ${path === item.id ? "active" : ""} ${item.group === "future" ? "future-nav" : ""}`} onClick={() => { navigate(item.id); setMenuOpen(false); }} aria-label={item.label} aria-current={path === item.id ? "page" : undefined}><Icon size={16} strokeWidth={1.8} /><span>{item.label}</span>{item.phase && <span className={`nav-phase ${item.phase === "Futur" ? "future-phase" : ""}`}>{item.phase}</span>}</button>; })}</div>)}
-        <div className="sidebar-bottom"><div className="connection-mini"><span className="connection-mini-mark"><Activity size={14} /></span><div><b>État des services</b><small>{connected ? `${connected} port configuré` : "Aucun port connecté"}</small></div><ChevronRight size={14} /></div><button className="nav-item" onClick={() => navigate("/connections")}><CircleHelp size={16} /><span>Aide & contrats</span></button></div>
+        <nav className="sidebar-rail" aria-label="Accès rapide">{railItems.map((item) => { const Icon = item.icon; const active = railTargetByPath[path] === item.id; return <button key={item.id} className={`rail-link ${active ? "active" : ""}`} onClick={() => { navigate(item.id); setMenuOpen(false); }} aria-label={item.label} title={item.label} aria-current={active ? "page" : undefined}><Icon size={18} strokeWidth={1.8}/></button>; })}</nav>
+        <div className="sidebar-menu"><div className="sidebar-caption">PLATEFORME</div>
+          {groups.map((group) => <div className="nav-group" key={group.key}><div className="sidebar-caption group-caption">{group.title}</div>{navItems.filter((item) => item.group === group.key).map((item) => { const Icon = item.icon; return <button key={item.id} className={`nav-item ${path === item.id ? "active" : ""} ${item.group === "future" ? "future-nav" : ""}`} onClick={() => { navigate(item.id); setMenuOpen(false); }} aria-label={item.label} aria-current={path === item.id ? "page" : undefined}><Icon size={16} strokeWidth={1.8} /><span>{item.label}</span>{item.phase && <span className={`nav-phase ${item.phase === "Futur" ? "future-phase" : ""}`}>{item.phase}</span>}</button>; })}</div>)}
+          <div className="sidebar-bottom"><div className="connection-mini"><span className="connection-mini-mark"><Activity size={14} /></span><div><b>État des services</b><small>{connected ? `${connected} port configuré` : "Aucun port connecté"}</small></div><ChevronRight size={14} /></div><button className="nav-item" onClick={() => { navigate("/connections"); setMenuOpen(false); }}><CircleHelp size={16} /><span>Aide & contrats</span></button></div>
+        </div>
       </aside>
       <main id="main-content" className="main-content" tabIndex={-1}>{children}</main>
     </div>
@@ -117,8 +137,15 @@ function Overview({ navigate, configs, health }: { navigate: (path: string) => v
   const dataset = sessionStorage.getItem("sentimind.dataset.meta");
   const metadata = dataset ? JSON.parse(dataset) as { fileName: string; rowCount: number; headers: string[] } : null;
   const activePorts = PORTS.filter((port) => configs[port.id].enabled && configs[port.id].baseUrl.trim());
-  return <><SectionHeader eyebrow="ESPACE DE TRAVAIL / 01" title="Vue d’ensemble" description="Un espace clair pour passer de la question aux preuves." action={<button className="button button-primary" onClick={() => navigate("/ingestion")}><Plus size={16} />{metadata ? "Importer une source" : "Ajouter des données"}</button>} />
-    <div className="welcome-panel"><div className="welcome-content"><span className="welcome-kicker"><Sparkles size={13} /> ANALYSE EXPLICABLE, DE BOUT EN BOUT</span><h2>Commencez par vos données.<br/><em>Chaque résultat doit pouvoir se justifier.</em></h2><p>Les modules d’analyse restent en attente tant qu’aucune source réelle ni aucun moteur ne sont connectés.</p><button className="button button-dark" onClick={() => navigate(metadata ? "/intent" : "/ingestion")}>{metadata ? "Définir une intention" : "Importer un jeu de données"}<ArrowRight size={15} /></button></div><div className="welcome-art" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><span className="orbit-center"><span/></span><i className="orbit-node node-one"/><i className="orbit-node node-two"/><i className="orbit-node node-three"/></div></div>
+  const localDraftCount = readSurveys().filter((survey) => survey.state === "draft").length;
+  const overviewMetrics = [
+    { label: "Sources de session", value: metadata ? "1" : "0", detail: metadata?.fileName ?? "Aucune source importée", icon: Database },
+    { label: "Ports configurés", value: String(activePorts.length), detail: `Sur ${PORTS.length} ports d’intégration`, icon: Network },
+    { label: "Brouillons locaux", value: String(localDraftCount), detail: "Enregistrés dans ce navigateur", icon: ClipboardList },
+  ];
+  return <><SectionHeader eyebrow="ESPACE DE TRAVAIL / 01" title="Vue d’ensemble" description="Vos sources, vos services et les parcours qui relient chaque question à ses preuves." action={<button className="button button-primary" onClick={() => navigate("/ingestion")}><Plus size={16} />{metadata ? "Importer une source" : "Ajouter des données"}</button>} />
+    <div className="welcome-panel"><div className="welcome-content"><span className="welcome-kicker"><Sparkles size={13} /> ANALYSE EXPLICABLE, DE BOUT EN BOUT</span><h2>De la question<br/><em>à la preuve.</em></h2><p>Préparez vos parcours d’analyse et gardez chaque donnée à sa source. Aucun résultat ne s’affiche avant la réponse réelle d’un service connecté.</p><button className="button button-dark" onClick={() => navigate(metadata ? "/intent" : "/ingestion")}>{metadata ? "Définir une intention" : "Importer une source réelle"}<ArrowRight size={15} /></button></div><div className="welcome-art" aria-hidden="true"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><span className="orbit-center"><span/></span><i className="orbit-node node-one"/><i className="orbit-node node-two"/><i className="orbit-node node-three"/></div></div>
+    <div className="overview-metrics" aria-label="État réel de l’espace de travail">{overviewMetrics.map(({ label, value, detail, icon: Icon }) => <article className="metric-card" key={label}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={16}/></span></div><div className="metric-value">{value}</div><div className="metric-detail" title={detail}>{detail}</div></article>)}</div>
     <div className="overview-grid"><section className="panel dataset-panel"><div className="panel-header"><div><span className="eyebrow">VOS SOURCES</span><h2>Jeux de données</h2></div><button className="quiet-button" onClick={() => navigate("/ingestion")}>Ouvrir l’ingestion <ArrowRight size={14} /></button></div>
         {metadata ? <div className="dataset-row"><span className="dataset-file"><FileText size={17} /></span><div className="dataset-info"><strong>{metadata.fileName}</strong><span>{metadata.rowCount.toLocaleString("fr-FR")} ligne(s) · {metadata.headers.length} colonne(s) inspectée(s) dans ce navigateur</span></div><StatePill state="configured-unverified" label="Local au navigateur" /></div> : <EmptyState icon={Database} title="Aucune source importée" detail="Les jeux de données n’apparaîtront ici qu’après sélection réelle d’un fichier ou connexion d’un service d’ingestion." action={<button className="button button-secondary" onClick={() => navigate("/ingestion")}><Upload size={15} />Sélectionner un fichier</button>} />}</section>
       <section className="panel services-panel"><div className="panel-header"><div><span className="eyebrow">CONNECTIVITÉ</span><h2>Services d’analyse</h2></div><button className="icon-button small" aria-label="Configurer les services" onClick={() => navigate("/connections")}><Settings2 size={16}/></button></div>{activePorts.length ? <div className="service-list">{activePorts.slice(0, 4).map((port) => <div className="service-list-row" key={port.id}><span className="service-icon"><Cloud size={15}/></span><span>{port.shortName}</span><StatePill state={health[port.id]?.state ?? "configured-unverified"}/></div>)}</div> : <EmptyState icon={Network} title="Aucun port branché" detail="Les états de santé seront vérifiés uniquement à votre demande." action={<button className="button button-secondary" onClick={() => navigate("/connections")}><Settings2 size={15} />Configurer les ports</button>} />}</section></div>

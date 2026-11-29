@@ -6,25 +6,25 @@ Construire une application Web frontend-first en React 19 et TypeScript, servie 
 
 ## Conception et direction visuelle
 
-**Référence :** Corbel, consulté à `https://demo.codeandchill.store/corbel/`. L’interface expose une marque compacte, une navigation horizontale en pastille, une barre verticale d’outils, une typographie de titre nette, des surfaces claires et des panneaux aux contours discrets. Le contenu extrait confirme une hiérarchie par espaces de travail, navigation directe vers Analytics et réglages, et cartes analytiques. La capture disponible présente une grande zone vide ; aucune métrique ni aucun graphique de la démo ne seront reproduits comme données de SentiMind.
+**Référence :** Corbel, consulté page par page à `https://demo.codeandchill.store/corbel/` : Dashboard, Orders, Products, Customers, Messages, Analytics, Automations et Settings, avec essais du thème clair/sombre et de la recherche globale. Reprendre sa hiérarchie d’administration (identité et navigation supérieure, rail d’icônes, titre de page, commandes contextuelles et cartes aux contours discrets), sa densité mesurée et ses transitions de 200 ms, sans reprendre la marque Corbel ni son contenu e-commerce. Aucune métrique commerciale, donnée, graphique ou interaction non implémentée ne sera présentée comme réelle dans SentiMind.
 
-**Design movement :** tableau de bord éditorial de type SaaS, inspiré de la retenue fonctionnelle et des surfaces calmes de Corbel.
+**Design movement :** tableau de bord analytique SaaS, inspiré de la retenue fonctionnelle et de l’architecture de Corbel, réinterprétées dans le vocabulaire de la donnée et de la preuve.
 
-**Principes :** densité maîtrisée et titres courts ; état de service toujours visible ; explication accessible au premier plan, détail technique consultable sans quitter le module ; filtres, erreurs et états vides explicites.
+**Principes :** hiérarchie compacte, titres et commandes alignés comme dans la référence ; navigation stable par icônes et libellés ; état de service toujours visible ; explication accessible au premier plan et détail technique consultable sans quitter le module ; cartes, tableaux, formulaires, erreurs et états vides explicites.
 
-**Couleurs :** fond ivoire très clair et panneaux blancs pour la lecture prolongée ; texte en encre charbon ; gris chauds pour la structure ; violet indigo comme couleur propriétaire d’action et de sélection, réservée aux éléments interactifs ; vert discret réservé aux connexions réellement confirmées, ambre aux avertissements et rouge aux erreurs. Aucun indicateur coloré ne doit suggérer une réussite non observée.
+**Couleurs :** appliquer la palette fournie dans `reference-ui-sentimind/princ.png` : fond gris bleuté clair `#F2F5F8`, surfaces blanches, bleu profond signature `#173F5F`, bleus poudre `#DFEBF1`, `#DBE6F0`, `#C2DAEB`, `#D6E5F1`, `#E9F2F6`, `#EDF4F7`, `#CEDEEC`, `#CFE4F2`, et accents aqua `#9FDCE0`, `#93C7DA`, `#A1CDEC`. Employer les tons `#152939`, `#94B3C1`, `#4B687C` pour contraste, texte et détails. Le vert n’indique qu’une connexion réellement confirmée, l’ambre un avertissement et le rouge une erreur ; aucun indicateur coloré ne doit suggérer une réussite non observée.
 
-**Disposition :** barre d’espace de travail en haut, navigation compacte des modules dans une rail latérale à gauche sur desktop, zone de contenu à largeur flexible avec grille de cartes adaptée, commandes techniques dans des vues dédiées. En mobile, rail remplacée par un menu accessible et les vues détaillées s’empilent.
+**Disposition :** en-tête supérieur avec identité, espace courant et état réel des services ; navigation persistante en rail d’icônes couplée à une liste de modules lisible ; contenu à largeur flexible avec en-tête de page, commandes contextuelles et cartes/tableaux. L’accueil utilise des tuiles de synthèse seulement pour des décomptes locaux observables (sources de session, ports configurés, brouillons locaux), jamais des résultats analytiques inventés. En mobile, la navigation devient un tiroir accessible et les vues détaillées s’empilent.
 
-**Éléments-signature :** marque « S » composée de deux formes orbitant autour d’un point ; pilules de statut avec libellé textuel toujours présent ; panneaux d’audit révélant côte à côte preuve, décision et métadonnées lorsqu’elles existent.
+**Éléments-signature :** un « S » distinctif construit en ruban ouvert autour d’un noyau aqua, dessiné spécialement pour SentiMind ; un filet bleu-poudre reliant rail et contenu ; cartes aux bordures froides et accents aqua sobres ; pilules de statut avec libellé textuel toujours présent ; panneaux d’audit révélant côte à côte preuve, décision et métadonnées lorsqu’elles existent.
 
-**Interactions :** clavier utilisable, focus visible, labels explicites, confirmations uniquement pour les actions destructrices ; progression et résultats rendus seulement à partir d’événements réels. Réduire les animations et respecter `prefers-reduced-motion`.
+**Interactions :** clavier utilisable, focus visible, labels explicites, confirmations uniquement pour les actions destructrices ; progression et résultats rendus seulement à partir d’événements réels. Transitions d’interface de 200 ms environ, sobres et cohérentes (couleur, bordure, élévation légère, ouverture du tiroir), sans effet décoratif assimilable à un calcul ; respecter strictement `prefers-reduced-motion`.
 
 **Typographie :** sans-serif système lisible pour corps, navigation et valeurs ; hiérarchie sobre et contrastée entre H1, titres de section, données utilisateur et libellés techniques. Pas de dépendance à une police distante.
 
 **Marque :** SentiMind Analytics — espace de travail explicable pour explorer des données d’opinion et relier chaque décision à sa source. Personnalité : lucide, méthodique, accessible. Voix : « Votre analyse commence par vos données. » et « Chaque recommandation doit montrer ses preuves. »
 
-**Wordmark :** pictogramme S à point central suivi du nom complet, jamais le nom seul dans un style de marque générique. **Couleur signature :** indigo électrique assourdi (`#5B56D6`) utilisé avec parcimonie.
+**Wordmark :** pictogramme S rubané ouvert, noyau aqua et logotype « SentiMind » accompagné du descripteur Analytics, jamais le logo Corbel. **Couleur signature :** bleu profond SentiMind `#173F5F`, relevé d’aqua `#9FDCE0` avec parcimonie.
 
 ## Périmètre fonctionnel
 

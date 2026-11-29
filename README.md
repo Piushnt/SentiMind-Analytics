@@ -14,6 +14,7 @@ Compilation statique et vérification des types :
 
 ```sh
 pnpm check
+pnpm test
 pnpm build:static
 ```
 
@@ -26,10 +27,21 @@ Le frontend n’a besoin ni d’un serveur applicatif SentiMind ni d’une base 
 - `client/src/integrations/contracts.ts` expose les types partagés des ports, états de santé, enveloppes d’échange, questionnaires, import et Intent Engine.
 - `client/src/integrations/registry.ts` décrit les neuf ports et rend leurs schémas d’échange consultables dans l’interface.
 - `client/src/integrations/http-client.ts` conserve les URLs/configurations non secrètes dans le localStorage, distingue les états et envoie les requêtes uniquement après activation et action explicite.
-- `client/src/index.css` contient les tokens visuels, l’adaptation responsive, les états focus et la réduction des animations.
-- `client/public/manus-routes.json` est le manifeste des routes pour la Preview.
+- `client/src/index.css` définit les tokens visuels, les surfaces, la navigation responsive, les états de focus et la réduction de mouvement.
+- `client/public/sentimind-mark.svg` est le favicon SentiMind ; `app.config.ts` référence le logo durable du projet WebDev.
+- `client/public/manus-routes.json` est le manifeste des routes servi pour la Preview.
 
 Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans le localStorage du navigateur. Le dernier fichier importé n’est gardé que dans la session du navigateur. Les CSV et XLSX sont lus pour aperçu local ; aucun calcul analytique ne s’exécute lors de cette inspection.
+
+## Identité visuelle et navigation
+
+La refonte reprend l’architecture SaaS compacte observée page par page dans le preview Corbel — en-tête d’espace de travail, rail d’icônes, navigation nommée, titre et commandes de page, puis cartes et formulaires contextuels — sans reprendre sa marque ni son contenu e-commerce. Le pictogramme « S » rubané et le wordmark SentiMind sont propres au produit.
+
+La palette vient de `princ.png` : fond `#F2F5F8`, bleu profond signature `#173F5F`, bleu encre `#152939`, tons de lecture `#4B687C` / `#94B3C1`, surfaces poudre `#DFEBF1`, `#DBE6F0`, `#C2DAEB`, `#D6E5F1`, `#E9F2F6`, `#EDF4F7`, `#CEDEEC`, `#CFE4F2`, et aqua `#9FDCE0`, `#93C7DA`, `#A1CDEC`. Vert, ambre et rouge sont réservés aux statuts sémantiques appropriés.
+
+La vue d’ensemble utilise uniquement des compteurs observables par ce navigateur : source présente dans la session, ports configurés localement et brouillons locaux. Ils ne représentent ni des résultats analytiques ni des services joignables. Les autres pages conservent des états vides explicites jusqu’à la réception de données ou d’une réponse réelle.
+
+Les transitions de navigation, de survol et de sélection sont courtes (environ 200 ms). Le mouvement orbital décoratif du bandeau n’indique pas une exécution métier ; toutes les animations sont neutralisées selon `prefers-reduced-motion`. Le menu mobile s’ouvre en tiroir, se ferme par clic ou avec Échap, et les commandes restent utilisables au clavier avec focus visible.
 
 ## Branchement d’un service réel
 
@@ -50,7 +62,3 @@ Les contrats indicatifs attendus sont affichés dans chaque carte de port. Les s
 ### Sécurité, navigateur et CORS
 
 L’interface appelle directement les URLs configurées depuis le navigateur. Les endpoints doivent permettre l’origine Preview et gérer le preflight CORS, surtout pour les appels multipart et Bearer. HTTPS est requis hors `localhost`/`127.0.0.1` de développement pour tous les appels, y compris multipart. Le jeton Bearer optionnel saisi dans l’interface reste en mémoire, il n’est pas conservé dans le localStorage. Ne collez pas de clé de production dans le navigateur : un proxy backend doit protéger les secrets, l’identité, les en-têtes secrets et les autorisations avant toute mise en production.
-
-## Référence visuelle
-
-La structure compacte, la navigation persistante, les surfaces claires, la hiérarchie analytique et les contrôles discrets reprennent l’esprit de Corbel. La palette ivoire/charbon et l’indigo propre à SentiMind remplacent les données commerciales et couleurs de la référence. Les panneaux restent vides tant qu’aucune donnée réelle n’existe ; les statuts verts n’apparaissent qu’après une réponse de santé effective.
