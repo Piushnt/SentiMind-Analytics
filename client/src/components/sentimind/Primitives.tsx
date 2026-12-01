@@ -23,5 +23,5 @@ export function SectionHeader({ eyebrow, title, description, action }: { eyebrow
 
 export function ServiceNotice({ id, configs, health }: { id: PortId; configs: PortConfigs; health: Record<string, PortHealth> }) {
   const descriptor = PORT_BY_ID[id], config = configs[id], status = health[id] ?? portReadiness(config);
-  return <div className="service-notice"><div className="notice-icon"><Cloud size={17}/></div><div className="notice-copy"><strong>{descriptor.name}</strong><span>{status.detail ?? "Ce module attend une réponse d’un service connecté."}</span></div><StatePill state={status.state}/><a className="text-link" href="/connections">Configurer <span aria-hidden="true">→</span></a></div>;
+  return <div className="service-notice"><div className="notice-icon"><Cloud size={17}/></div><div className="notice-copy"><strong>{descriptor.shortName}</strong><span>{status.detail ?? "En attente d’une réponse du service."}</span></div><StatePill state={status.state}/><a className="text-link" href="/connections">Configurer <span aria-hidden="true">→</span></a></div>;
 }

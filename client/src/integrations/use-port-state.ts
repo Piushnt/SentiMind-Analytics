@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PortConfig, PortHealth, PortId } from "./contracts";
-import { checkPortHealth, loadPortConfigs, savePortConfigs, type PortConfigs } from "./http-client";
+import { loadPortConfigs, savePortConfigs, type PortConfigs } from "./http-client";
+import { portFacade } from "./port-facade";
 
 export function usePortState() {
   const [configs, setConfigs] = useState<PortConfigs>(() => loadPortConfigs());
@@ -18,7 +19,7 @@ export function usePortState() {
     const checkedConfig = JSON.stringify(configs[id]);
     const checkedToken = token;
     setHealth((current) => ({ ...current, [id]: { state: "configured-unverified", detail: "Vérification réelle en cours…" } }));
-    const checkResult = await checkPortHealth(configs[id], token).catch((error) => ({ state: "error" as const, detail: error instanceof Error ? error.message : "Erreur" }));
+    const checkResult = await portFacade.health(id, configs[id], token).catch((error) => ({ state: "error" as const, detail: error instanceof Error ? error.message : "Erreur" }));
     if (JSON.stringify(configRef.current[id]) !== checkedConfig || tokenRef.current !== checkedToken) return;
     setHealth((current) => ({ ...current, [id]: checkResult }));
   };

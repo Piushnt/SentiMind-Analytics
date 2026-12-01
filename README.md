@@ -1,6 +1,6 @@
 # SentiMind Analytics — frontend
 
-Frontend React 19 / TypeScript / Vite pour préparer les parcours SentiMind Analytics, inspecter des fichiers choisis par l’utilisateur, créer des brouillons d’enquête locaux et connecter des services réels. Aucun serveur SentiMind, moteur d’analyse, modèle IA, sandbox ou stockage métier n’est fourni par ce dépôt. Ces fonctions restent indisponibles tant que leur port réel n’est pas configuré. L’interface n’injecte aucun dataset, statistique, score, rapport ou réponse d’exemple.
+Frontend React 19 / TypeScript / Vite pour préparer les parcours SentiMind Analytics, inspecter des fichiers, créer des brouillons locaux et appeler des services explicitement configurés. Supabase est retenu comme futur socle de persistance multi-workspace ; ses scripts sont livrés dans `sql/` mais aucune base n’est connectée ni migration appliquée. Aucun moteur d’analyse, modèle IA ou service de collecte n’est simulé.
 
 ## Démarrage
 
@@ -18,7 +18,7 @@ pnpm test
 pnpm build:static
 ```
 
-Le frontend n’a besoin ni d’un serveur applicatif SentiMind ni d’une base de données gérée. L’activation de ces ressources n’est pas une condition de fonctionnement de l’interface.
+La version actuelle fonctionne sans backend connecté. Les données durables Supabase et les services métier ne seront disponibles qu’après configuration, migrations, tests RLS et branchement explicite.
 
 ## Structure
 
@@ -30,12 +30,14 @@ Le frontend n’a besoin ni d’un serveur applicatif SentiMind ni d’une base 
 - `client/src/integrations/use-port-state.ts` conserve l’état commun, la sauvegarde locale, l’invalidation de santé et la protection contre les réponses obsolètes.
 - `client/src/integrations/contracts.ts` expose les types partagés des ports, états de santé, enveloppes d’échange, questionnaires, import et Intent Engine.
 - `client/src/integrations/registry.ts` décrit les neuf ports et rend leurs schémas d’échange consultables dans l’interface.
+- `client/src/integrations/port-facade.ts` expose le contrat v1, un adaptateur navigateur explicitement de compatibilité et le remplacement global ou par port ; appels JSON, upload multipart et santé transitent par cette frontière. Le transport actif demeure navigateur et n’est pas un proxy de sécurité.
 - `client/src/integrations/http-client.ts` conserve les URLs/configurations non secrètes dans le localStorage, distingue les états et envoie les requêtes uniquement après activation et action explicite.
 - `client/src/index.css` définit les tokens neutres et Pastel, les surfaces, le zoom UI à 110 %, la navigation responsive, les animations d’arrivée, les états de focus et la réduction de mouvement.
 - `client/public/sentimind-mark.svg` est le favicon SentiMind ; `app.config.ts` référence le logo durable du projet WebDev.
 - `client/public/manus-routes.json` est le manifeste des routes servi pour la Preview.
+- `sql/` contient les migrations Supabase, dont le registre immuable des snapshots de questionnaire, le modèle des buckets privés, les policies RLS, un smoke test et leur guide d’application différée.
 
-Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans le localStorage du navigateur. Le dernier fichier importé n’est gardé que dans la session du navigateur. Les CSV et XLSX sont lus pour aperçu local ; aucun calcul analytique ne s’exécute lors de cette inspection.
+Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans le localStorage du navigateur. Le dernier fichier importé n’est gardé que dans la session du navigateur. Les CSV et XLSX sont inspectés localement ; un aperçu préparé déterministe peut normaliser les en-têtes et retirer les espaces sans altérer le fichier source. Au transfert explicite, le fichier original et les options sont envoyés au service configuré.
 
 ## Identité visuelle et navigation
 
@@ -66,3 +68,12 @@ Les contrats indicatifs attendus sont affichés dans chaque carte de port. Les s
 ### Sécurité, navigateur et CORS
 
 L’interface appelle directement les URLs configurées depuis le navigateur. Les endpoints doivent permettre l’origine Preview et gérer le preflight CORS, surtout pour les appels multipart et Bearer. HTTPS est requis hors `localhost`/`127.0.0.1` de développement pour tous les appels, y compris multipart. Le jeton Bearer optionnel saisi dans l’interface reste en mémoire, il n’est pas conservé dans le localStorage. Ne collez pas de clé de production dans le navigateur : un proxy backend doit protéger les secrets, l’identité, les en-têtes secrets et les autorisations avant toute mise en production.
+
+
+## Supabase et évolution des services
+
+Le schéma multi-workspace, les permissions minimales, les policies RLS/Storage, les buckets privés et les snapshots immuables de questionnaires sont décrits dans [sql/README.md](sql/README.md). Ils restent non appliqués : le projet est encore statique, sans connexion Supabase ni dépôt Auth/repository configuré. Ne pas ajouter de clés tant que le socle n’a pas été revu dans un projet de test avec tests RLS par identités.
+
+**Natif dans l’application :** préférences, formulaires, brouillons temporaires, validations déterministes, aperçu CSV/XLSX et affichage des réponses réelles. **Supabase :** authentification et accès tenant, persistance relationnelle, métadonnées et Storage privé, avec RLS et tests. **Edge Functions / backend :** publication, ingestion serveur, mutations de gouvernance, orchestration, quotas et secrets. **Services séparables :** sandbox quantitative, NLP/SLM, RAG/Copilot, veille et routage multi-modèle. Les ports gardent leurs contrats typés ; commencer par un backend modulaire et n’extraire un microservice qu’en cas de besoin réel d’isolation, charge ou déploiement autonome.
+
+Les clés `sb_secret_...`, `service_role`, modèles, fournisseurs et tokens restent côté Edge Function/backend ; seul un client Supabase publiable peut être exposé au navigateur, et uniquement avec Auth/RLS correctement testés. Les réponses, traces, citations et statuts affichés restent ceux effectivement renvoyés, jamais des exemples inventés.
