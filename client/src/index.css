@@ -1131,3 +1131,85 @@ html[data-theme="dark"] .chart-holder .recharts-cartesian-grid-horizontal line,
 html[data-theme="dark"] .chart-holder .recharts-cartesian-grid-vertical line { stroke: #3b4e59; }
 /* L’app-shell reste centrée sur le viewport sans barre de défilement horizontale parasite. */
 body { overflow-x: clip; }
+
+
+/* Accessibilité : gris secondaires lisibles et sélection explicite dans les deux thèmes. */
+:root {
+  --muted: #5b5b56;
+  --muted-soft: #62625d;
+}
+:root[data-theme="dark"] {
+  --muted: #bac8d0;
+  --muted-soft: #a9b8c1;
+}
+:root :is(.eyebrow, .muted-caption, .metric-top, .metric-detail, .panel-intro,
+  .empty-state p, .notice-copy span, .section-heading p, .helper-block,
+  .request-guidance, .local-note, .token-note, .dataset-info span,
+  .workspace-record small, .overview-footnote, .app-footer, .connection-title p,
+  .contract-version, .health-result, .criteria-list small, .arbitration-option small,
+  .settings-status-row small, .advanced-options summary small,
+  .future-formats-details > p, .advanced-module > p, .analysis-capabilities > span,
+  .future-features span, .port-advanced-config > summary, .advanced-module > summary) {
+  color: var(--muted);
+}
+:root .field-label input::placeholder,
+:root .field-label textarea::placeholder,
+:root .question-card > input::placeholder {
+  color: var(--muted-soft);
+  opacity: 1;
+}
+:root .primary-nav-link.active,
+:root .rail-link.active {
+  color: #132d3d;
+  border: 1px solid #7eb8dd;
+  background: #a9d2f1;
+  box-shadow: 0 0 0 2px rgba(169, 210, 241, .2);
+}
+:root .primary-nav-link.active:hover,
+:root .rail-link.active:hover {
+  color: #132d3d;
+  background: #b8dcf4;
+}
+:root .chart-holder text,
+:root .chart-holder .recharts-cartesian-axis-tick-value {
+  fill: var(--muted) !important;
+}
+:root[data-theme="dark"] .primary-nav-link.active,
+:root[data-theme="dark"] .rail-link.active {
+  color: #132d3d;
+  border-color: #b9ddf5;
+  background: #a9d2f1;
+  box-shadow: 0 0 0 2px rgba(169, 210, 241, .28), 0 4px 14px rgba(0, 0, 0, .24);
+}
+:root[data-theme="dark"] .primary-nav-link.active:hover,
+:root[data-theme="dark"] .rail-link.active:hover {
+  color: #132d3d;
+  background: #b9ddf5;
+}
+:root[data-theme="dark"] .chart-holder text,
+:root[data-theme="dark"] .chart-holder .recharts-cartesian-axis-tick-value {
+  fill: #c4d0d6 !important;
+}
+
+
+/* Couvre les anciens sélecteurs plus spécifiques hérités des thèmes précédents. */
+html:not([data-theme="dark"]) :is(.eyebrow, .muted-caption, .metric-top, .metric-detail,
+  .panel-intro, .empty-state p, .notice-copy span, .section-heading p, .helper-block,
+  .request-guidance, .local-note, .token-note, .dataset-info span, .workspace-record small,
+  .overview-footnote, .app-footer, .connection-title p, .contract-version, .health-result,
+  .criteria-list small, .arbitration-option small, .settings-status-row small,
+  .advanced-options summary small, .contract-details summary, .future-formats-details > p,
+  .advanced-module > p, .analysis-capabilities > span, .future-features span,
+  .port-advanced-config > summary, .advanced-module > summary) {
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] :is(.eyebrow, .muted-caption, .metric-top, .metric-detail,
+  .panel-intro, .empty-state p, .notice-copy span, .section-heading p, .helper-block,
+  .request-guidance, .local-note, .token-note, .dataset-info span, .workspace-record small,
+  .overview-footnote, .app-footer, .connection-title p, .contract-version, .health-result,
+  .criteria-list small, .arbitration-option small, .settings-status-row small,
+  .advanced-options summary small, .contract-details summary, .future-formats-details > p,
+  .advanced-module > p, .analysis-capabilities > span, .future-features span,
+  .port-advanced-config > summary, .advanced-module > summary) {
+  color: var(--muted) !important;
+}

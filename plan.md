@@ -2,7 +2,7 @@
 
 ## Approche produit
 
-Application frontend-first React 19 + TypeScript, servie statiquement par Vite. Aucun backend, dataset, fournisseur d’IA ni moteur de calcul n’est fourni par défaut ; l’interface n’en crée pas et ne les imite pas. Les seuls contenus affichés comme résultats proviennent de saisies locales, d’un fichier choisi/inspecté ou d’une réponse observée d’un service réel. Les modules non branchés expliquent leur état et leur contrat sans fabriquer de résultat.
+Application React 19 + TypeScript servie par Vite, avec Supabase retenu comme futur socle de persistance, d’authentification multi-workspace, de RLS et de Storage privé. Les migrations sont préparées sous `sql/` mais ne sont ni connectées ni appliquées à une base. Le frontend garde aujourd’hui brouillons et métadonnées dans le navigateur. Les résultats affichés proviennent de données réelles ou d’une réponse observée ; aucun moteur métier absent n’est simulé.
 
 ## Direction visuelle et conception
 
@@ -64,14 +64,15 @@ Corbel est une démo d’administration e-commerce : ses pages ne sont pas des �
 - `client/src/integrations/contracts.ts`, `registry.ts`, `http-client.ts` : contrats et transport réels préservés.
 - `client/src/index.css` : tokens neutres et quatre accents Pastel vérifiés de Corbel, thème clair/sombre, échelle d’interface 110 %, dock, capsule, animations des vues/composants et variantes responsive ; styles adaptatifs sans changer les statuts métier.
 - `client/public/manus-routes.json` : manifeste complet des dix routes.
+- `sql/migrations/` : socle Supabase multi-workspace, RLS, politiques Storage et scripts de test ; livré sans connexion ni application distante.
 - `plan.md`, `TODO.md`, `README.md` : direction, critères, instructions de branchement et état de livraison cohérents.
 
 ## Ordre de développement vers le produit final
 
-L’interface, les routes, les formulaires locaux, les contrats TypeScript et les ports configurables existent déjà. Aucun service métier réel, backend, stockage durable, moteur d’analyse ni collecte distante n’est fourni ou simulé. La progression ci-dessous respecte les dépendances de données et de provenance :
+L’interface, les routes, les formulaires locaux, les contrats TypeScript et les ports configurables existent déjà. Aucun service métier n’est connecté. Le schéma Supabase est livré comme migrations à revoir ; la configuration WebDev reste statique et aucune donnée n’a été poussée à distance. La progression ci-dessous respecte les dépendances de données et de provenance :
 
-1. **Socle plateforme et sécurité** — À construire : API gateway/backend, authentification et espaces de travail, stockage durable des datasets et enquêtes, coffre de secrets, séparation des accès, journalisation, versions de contrats et observabilité. C’est le prérequis commun qui remplace le stockage local et protège les secrets.
-2. **Branchement des neuf ports** — Déjà présents : registre, types, contrats, chemins d’endpoints, timeouts, contrôles de santé et client HTTP côté interface. À réaliser : implémentations serveur de chaque contrat, configuration par environnement, erreurs/retries, quotas et vérifications d’intégration avec services réels.
+1. **Socle plateforme et sécurité** — Préparé : migrations Supabase multi-workspace, RLS, tables métier, buckets privés et smoke test sous `sql/`. À réaliser après choix des identifiants et du projet : test/staging, revue des policies, Auth, branchement UI et migration explicite des brouillons. Edge Functions pour opérations privilégiées, secrets et files ; pas de connexion distante à ce stade.
+2. **Branchement des neuf ports** — Déjà présents : registre, types, contrats, chemins, timeouts et client HTTP. À réaliser : façade serveur à contrat versionné, adaptateurs par capacité, contrôle d’identité/tenant, secrets côté serveur, quotas, retries bornés et tests de contrat. Ne pas créer neuf microservices vides : commencer par un backend modulaire/Edge Functions, puis extraire les charges réellement indépendantes.
 3. **Survey Creator & Manager** — Déjà présents : éditeur et brouillons locaux avec questions ouvertes, fermées et échelles. À réaliser : sauvegarde distante/versionnement, génération assistée si un modèle est branché, publication, liens de collecte, validation des répondants et récupération sécurisée des réponses.
 4. **Ingestion & Auto-Cleaning** — Déjà présents : import et inspection locale CSV/XLSX, aperçu et options déclaratives. À réaliser : transfert persistant, parsing serveur, pipeline reproductible, formats/connecteurs supplémentaires, valeurs manquantes/aberrantes, typage, anonymisation et identifiant de dataset retourné.
 5. **Guardrail & gouvernance** — Déjà présents : formulaire, critères, seuil de référence et arbitrage Human-in-the-Loop déclaratifs. À réaliser : diagnostics réels sur les datasets, résultats explicables, historique d’arbitrages, droits d’approbation et blocage/acceptation vérifiable avant analyse.
@@ -81,6 +82,19 @@ L’interface, les routes, les formulaires locaux, les contrats TypeScript et le
 9. **Veille web et social listening (extension contrôlée)** — Déjà présents : vue future et contrat déclaratif, sans collecte. À réaliser en dernier : fournisseurs autorisés, conformité aux conditions d’usage et robots.txt, cadence/quotas, minimisation et anonymisation des données, déduplication et intégration au pipeline d’ingestion.
 10. **Durcissement et mise en production** — À réaliser : tests end-to-end, sécurité et contrôle d’accès, migrations/sauvegardes, supervision, coûts/quotas, politiques de conservation, accessibilité et déploiements progressifs. Valider une première tranche complète Survey → ingestion → Guardrail → analyse → provenance avant d’étendre le périmètre.
 
+## Arbitrage critique : natif, Supabase ou service évolutif
+
+| Capacité | Décision | Motif et frontière |
+|---|---|---|
+| Navigation, préférences, formulaires, brouillons temporaires, validations de saisie, aperçu CSV/XLSX et graphiques descriptifs | Application native | Logique déterministe, immédiate et bornée ; ne pas y prétendre nettoyer ou analyser le dataset. À terme, les objets durables sont lus/écrits via un adaptateur Supabase. |
+| Authentification, isolation workspace, CRUD courant, contraintes, métadonnées, stockage fichier privé | Supabase | Capacités de plateforme utiles sans réimplémenter le CRUD. RLS, grants minimaux et tests restent obligatoires ; les URLs signées doivent être courtes et autorisées. |
+| Publication et collecte d’enquêtes, parsing/nettoyage de fichiers, arbitrages gouvernance et mutations traçables | Edge Functions / service modulaire | Authz et validation centralisées, secrets côté serveur, quotas, audit et idempotence. Ne pas confier au navigateur les opérations privilégiées. |
+| Intent et orchestration, Copilot/RAG, Gateway multi-modèle | Adaptateurs derrière façade serveur | Logique changeante et dépendante des fournisseurs ; contrats versionnés, observabilité, provenance et remplacement sans changer les vues. Démarrer dans le backend modulaire, extraire si besoin. |
+| Calcul quantitatif et sandbox, NLP/SLM/embeddings, scraping/veille | Services isolables | Besoin de ressources, isolation réseau/code, modèles et exigences de conformité propres. Les extraire derrière des interfaces stables ; veille inactive jusqu’à vérification juridique/fournisseur. |
+| Audit et lineage | Écriture serveur, lecture RLS | La provenance ne doit pas être forgée côté client ; append-only, citations/runs vérifiables et contrôles d’accès tenant. Le port Lineage autonome reste à définir. |
+
+Cette séparation évite deux erreurs : mettre des clés et calculs sensibles dans le frontend, ou lancer trop tôt une flotte de microservices coûteux et couplés. La première livraison cible un monolithe modulaire/Edge Functions et une couche Repository côté client ; les moteurs lourds ne deviennent services séparés qu’en réponse à un besoin réel de charge, sécurité ou cadence de déploiement.
+
 ## Stratégie d’intégration et livraison
 
-Chaque port conserve ses interfaces TypeScript et requêtes explicites. Les états sont différenciés en non configuré, configuré/non vérifié, disponible, indisponible et erreur, uniquement selon configuration ou contrôles effectivement réalisés. URLs non secrètes sauvegardées en local ; jeton uniquement en mémoire de session. Aucune couche backend ou base de données ajoutée. Après refonte, résoudre les diagnostics et exécuter les vérifications déjà prévues par le projet. Le checkpoint suit la configuration WebDev existante (`publishing.auto_publish` est actuellement activé) ; ne modifier ni les ports ni les contrats métier.
+Chaque port conserve ses interfaces TypeScript et devient un adaptateur remplaçable derrière une façade. États de service uniquement selon configuration ou contrôles réels. La UI garde formulaires, préférences, validations déterministes, aperçu CSV/XLSX et visualisations depuis les données présentes. Supabase gère l’authentification, les contraintes transactionnelles, la persistance ordinaire, RLS et Storage privé ; les opérations sensibles passent par Edge Functions. Garder l’orchestration Intent, Guardrail, publication/ingestion, NLP/RAG et tâches asynchrones derrière des contrats versionnés. Quant/Sandbox, NLP/SLM et veille sont les meilleurs candidats à des services déployables séparément, compte tenu de l’isolation, du calcul, des modèles, coûts et règles fournisseur. Commencer par un backend modulaire, puis extraire seulement selon charge, sécurité, cadence ou indépendance de déploiement. Le réglage WebDev reste statique, `features.database=false`, et l’auto-publication est activée ; aucune base distante n’est connectée.
