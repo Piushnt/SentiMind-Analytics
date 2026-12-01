@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 import type { DatasetInspection, GuardrailRequest, IntentRequest, IntentResponse, PortConfig, PortHealth, PortId, SurveyDraft, SurveyQuestion } from "../../integrations/contracts";
 import { PORTS, PORT_BY_ID } from "../../integrations/registry";
-import { checkPortHealth, endpoint, loadPortConfigs, portReadiness, savePortConfigs, sendJson, type PortConfigs } from "../../integrations/http-client";
+import { checkPortHealth, endpoint, loadPortConfigs, portReadiness, savePortConfigs, type PortConfigs } from "../../integrations/http-client";
+import { portFacade } from "../../integrations/port-facade";
 import { usePortState, type PortState } from "../../integrations/use-port-state";
 import { EmptyState, SectionHeader, ServiceNotice, StatePill } from "../../components/sentimind/Primitives";
 
@@ -33,7 +34,7 @@ export function SurveyView({ configs, health, token }: { configs: PortConfigs; h
     if (draft.state === "published") return;
     setBusy(true); setMessage("");
     try {
-      const result = await sendJson("survey", configs.survey, { schemaVersion: "1.0", survey: draft }, token);
+      const result = await portFacade.request("survey", configs.survey, { schemaVersion: "1.0", survey: draft }, token);
       const response = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : {};
       if (response.published === true) {
         const publication = {

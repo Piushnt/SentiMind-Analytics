@@ -30,13 +30,14 @@ La version actuelle fonctionne sans backend connecté. Les données durables Sup
 - `client/src/integrations/use-port-state.ts` conserve l’état commun, la sauvegarde locale, l’invalidation de santé et la protection contre les réponses obsolètes.
 - `client/src/integrations/contracts.ts` expose les types partagés des ports, états de santé, enveloppes d’échange, questionnaires, import et Intent Engine.
 - `client/src/integrations/registry.ts` décrit les neuf ports et rend leurs schémas d’échange consultables dans l’interface.
+- `client/src/integrations/port-facade.ts` expose le contrat v1, un adaptateur navigateur explicitement de compatibilité et le remplacement global ou par port ; appels JSON, upload multipart et santé transitent par cette frontière. Le transport actif demeure navigateur et n’est pas un proxy de sécurité.
 - `client/src/integrations/http-client.ts` conserve les URLs/configurations non secrètes dans le localStorage, distingue les états et envoie les requêtes uniquement après activation et action explicite.
 - `client/src/index.css` définit les tokens neutres et Pastel, les surfaces, le zoom UI à 110 %, la navigation responsive, les animations d’arrivée, les états de focus et la réduction de mouvement.
 - `client/public/sentimind-mark.svg` est le favicon SentiMind ; `app.config.ts` référence le logo durable du projet WebDev.
 - `client/public/manus-routes.json` est le manifeste des routes servi pour la Preview.
-- `sql/` contient les migrations Supabase, le modèle des buckets privés, les policies RLS, un smoke test et leur guide d’application différée.
+- `sql/` contient les migrations Supabase, dont le registre immuable des snapshots de questionnaire, le modèle des buckets privés, les policies RLS, un smoke test et leur guide d’application différée.
 
-Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans le localStorage du navigateur. Le dernier fichier importé n’est gardé que dans la session du navigateur. Les CSV et XLSX sont lus pour aperçu local ; aucun calcul analytique ne s’exécute lors de cette inspection.
+Les brouillons d’enquête sont enregistrés sous `sentimind.surveys.v1` dans le localStorage du navigateur. Le dernier fichier importé n’est gardé que dans la session du navigateur. Les CSV et XLSX sont inspectés localement ; un aperçu préparé déterministe peut normaliser les en-têtes et retirer les espaces sans altérer le fichier source. Au transfert explicite, le fichier original et les options sont envoyés au service configuré.
 
 ## Identité visuelle et navigation
 
@@ -71,7 +72,7 @@ L’interface appelle directement les URLs configurées depuis le navigateur. Le
 
 ## Supabase et évolution des services
 
-Le schéma multi-workspace, les permissions minimales, les policies RLS/Storage et les buckets privés sont décrits dans [sql/README.md](sql/README.md). Ils restent non appliqués : le projet est encore statique, sans connexion Supabase. Ne pas ajouter de clés tant que le socle n’a pas été revu dans un projet de test.
+Le schéma multi-workspace, les permissions minimales, les policies RLS/Storage, les buckets privés et les snapshots immuables de questionnaires sont décrits dans [sql/README.md](sql/README.md). Ils restent non appliqués : le projet est encore statique, sans connexion Supabase ni dépôt Auth/repository configuré. Ne pas ajouter de clés tant que le socle n’a pas été revu dans un projet de test avec tests RLS par identités.
 
 **Natif dans l’application :** préférences, formulaires, brouillons temporaires, validations déterministes, aperçu CSV/XLSX et affichage des réponses réelles. **Supabase :** authentification et accès tenant, persistance relationnelle, métadonnées et Storage privé, avec RLS et tests. **Edge Functions / backend :** publication, ingestion serveur, mutations de gouvernance, orchestration, quotas et secrets. **Services séparables :** sandbox quantitative, NLP/SLM, RAG/Copilot, veille et routage multi-modèle. Les ports gardent leurs contrats typés ; commencer par un backend modulaire et n’extraire un microservice qu’en cas de besoin réel d’isolation, charge ou déploiement autonome.
 

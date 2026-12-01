@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Braces, ChevronDown, HeartPulse, LockKeyhole, Moon, Network, ShieldCheck, Sun } from "lucide-react";
 import type { DatasetInspection, GuardrailRequest, IntentRequest, IntentResponse, PortConfig, PortHealth, PortId, SurveyDraft, SurveyQuestion } from "../../integrations/contracts";
 import { PORTS, PORT_BY_ID } from "../../integrations/registry";
-import { checkPortHealth, endpoint, loadPortConfigs, portReadiness, savePortConfigs, sendJson, type PortConfigs } from "../../integrations/http-client";
+import { checkPortHealth, endpoint, loadPortConfigs, portReadiness, savePortConfigs, type PortConfigs } from "../../integrations/http-client";
+import { portFacade } from "../../integrations/port-facade";
 import { usePortState, type PortState } from "../../integrations/use-port-state";
 import { EmptyState, SectionHeader, ServiceNotice, StatePill } from "../../components/sentimind/Primitives";
 
@@ -10,7 +11,7 @@ export function ConnectionsView({ configs, health, update, check, token, setToke
   const [gatewayData, setGatewayData] = useState(""); const [gatewayError, setGatewayError] = useState(""); const [gatewayBusy, setGatewayBusy] = useState(false);
   const gatewayRequest = useRef(0); const gatewayConfigRef = useRef(configs.gateway); gatewayConfigRef.current = configs.gateway; const gatewayTokenRef = useRef(token); gatewayTokenRef.current = token;
   useEffect(() => { gatewayRequest.current++; setGatewayData(""); setGatewayError(""); setGatewayBusy(false); }, [configs.gateway, token]);
-  const readGatewayCapabilities = async () => { const requestId = ++gatewayRequest.current; const configSnapshot = JSON.stringify(configs.gateway); const tokenSnapshot = token; setGatewayBusy(true); setGatewayError(""); setGatewayData(""); try { const answer = await sendJson("gateway", configs.gateway, { schemaVersion: "1.0", request: "capabilities" }, token); if (gatewayRequest.current === requestId && JSON.stringify(gatewayConfigRef.current) === configSnapshot && gatewayTokenRef.current === tokenSnapshot) setGatewayData(JSON.stringify(answer.data, null, 2)); } catch (cause) { if (gatewayRequest.current === requestId) setGatewayError(cause instanceof Error ? cause.message : "Lecture Gateway impossible."); } finally { if (gatewayRequest.current === requestId) setGatewayBusy(false); } };
+  const readGatewayCapabilities = async () => { const requestId = ++gatewayRequest.current; const configSnapshot = JSON.stringify(configs.gateway); const tokenSnapshot = token; setGatewayBusy(true); setGatewayError(""); setGatewayData(""); try { const answer = await portFacade.request("gateway", configs.gateway, { schemaVersion: "1.0", request: "capabilities" }, token); if (gatewayRequest.current === requestId && JSON.stringify(gatewayConfigRef.current) === configSnapshot && gatewayTokenRef.current === tokenSnapshot) setGatewayData(JSON.stringify(answer.data, null, 2)); } catch (cause) { if (gatewayRequest.current === requestId) setGatewayError(cause instanceof Error ? cause.message : "Lecture Gateway impossible."); } finally { if (gatewayRequest.current === requestId) setGatewayBusy(false); } };
   const availableCount = PORTS.filter((port) => health[port.id]?.state === "available").length;
   const configuredCount = PORTS.filter((port) => configs[port.id].enabled && configs[port.id].baseUrl.trim()).length;
   return <><SectionHeader eyebrow="PRÉFÉRENCES & CONNECTIVITÉ" title="Paramètres" description="Préférences et connexions des services." action={<span className="tag tag-local"><LockKeyhole size={12}/>Stockage local</span>}/>

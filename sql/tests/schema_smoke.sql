@@ -3,7 +3,7 @@
 do $$
 declare
   expected_tables text[] := array[
-    'workspaces', 'workspace_memberships', 'projects', 'surveys', 'survey_questions',
+    'workspaces', 'workspace_memberships', 'projects', 'surveys', 'survey_questions', 'survey_versions',
     'survey_publications', 'survey_responses', 'datasets', 'dataset_versions', 'ingestion_jobs',
     'governance_reviews', 'governance_decisions', 'analysis_runs', 'analysis_artifacts',
     'copilot_conversations', 'copilot_messages', 'copilot_citations', 'watch_sources',
@@ -36,7 +36,7 @@ begin
     'workspaces_read_member', 'workspaces_create_self', 'workspaces_update_admin',
     'memberships_read_member', 'memberships_add_non_owner', 'memberships_update_non_owner', 'memberships_remove_non_owner',
     'projects_read_member', 'projects_edit', 'surveys_read_member', 'surveys_edit',
-    'survey_questions_read_member', 'survey_questions_edit', 'survey_publications_read_member', 'survey_responses_read_editor',
+    'survey_questions_read_member', 'survey_questions_edit', 'survey_versions_read_member', 'survey_versions_add_editor', 'survey_publications_read_member', 'survey_responses_read_editor',
     'datasets_read_member', 'datasets_edit', 'dataset_versions_read_member', 'ingestion_jobs_read_member',
     'governance_reviews_read_member', 'governance_decisions_read_member', 'analysis_runs_read_member', 'analysis_artifacts_read_editor',
     'copilot_conversations_read_editor', 'copilot_messages_read_editor', 'copilot_citations_read_editor',
@@ -68,6 +68,20 @@ begin
   if not exists (select 1 from pg_trigger t join pg_class r on r.oid=t.tgrelid join pg_namespace n on n.oid=r.relnamespace
     where n.nspname='public' and r.relname='audit_events' and t.tgname='audit_events_immutable' and not t.tgisinternal) then
     raise exception 'Le trigger d’immutabilité sur audit_events est absent.';
+  end if;
+
+  if not exists (select 1 from pg_trigger t join pg_class r on r.oid=t.tgrelid join pg_namespace n on n.oid=r.relnamespace
+    where n.nspname='public' and r.relname='survey_versions' and t.tgname='survey_versions_immutable' and not t.tgisinternal) then
+    raise exception 'Le trigger d’immutabilité sur survey_versions est absent.';
+  end if;
+  if has_table_privilege('anon', 'public.survey_versions', 'select') then
+    raise exception 'Le rôle anon ne doit pas lire les versions d’enquête.';
+  end if;
+  if has_table_privilege('anon', 'public.survey_versions', 'insert') then
+    raise exception 'Le rôle anon ne doit pas créer des versions d’enquête.';
+  end if;
+  if not has_table_privilege('authenticated', 'public.survey_versions', 'insert') then
+    raise exception 'Les utilisateurs authentifiés doivent disposer du grant nécessaire aux policies éditeur.';
   end if;
 
   if has_table_privilege('anon', 'public.workspaces', 'select') then

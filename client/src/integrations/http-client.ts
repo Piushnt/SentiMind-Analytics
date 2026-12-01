@@ -89,3 +89,25 @@ export async function sendJson<TRequest, TResponse>(
     window.clearTimeout(timeout);
   }
 }
+
+export async function sendMultipart(id: PortId, config: PortConfig, body: FormData, token?: string): Promise<unknown> {
+  if (!config.enabled || !config.baseUrl.trim()) throw new Error("Port non configuré : aucun fichier n’a été envoyé.");
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), config.timeoutMs);
+  try {
+    const response = await fetch(endpoint(config, config.actionPath), {
+      method: "POST", signal: controller.signal,
+      headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body,
+    });
+    const raw = await response.text();
+    if (!response.ok) throw new Error(`Le service ${PORT_BY_ID[id].name} a réellement répondu HTTP ${response.status}: ${raw.slice(0, 500)}`);
+    try { return JSON.parse(raw) as unknown; }
+    catch { throw new Error("Réponse reçue mais non JSON ; aucun résultat métier n’a été interprété."); }
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw new Error(`Délai dépassé après ${config.timeoutMs} ms.`);
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}

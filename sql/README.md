@@ -4,11 +4,12 @@ Ces fichiers constituent un **socle proposé, non appliqué**. Ils ciblent un pr
 
 ## Fichiers et ordre d’application
 
-1. `migrations/20261201203000_senti_core.sql` : workspaces, rôles, projets, enquêtes/questions/publications/réponses, datasets/versionnage, demandes d’ingestion, gouvernance/décisions, exécutions/résultats, Copilot/citations, veille, références d’embeddings, lineage, audit, index, droits et policies RLS.
-2. `migrations/20261201203100_senti_storage.sql` : quatre buckets privés, vérification qu’aucun bucket préexistant du même nom n’est public, et policies d’objets par workspace.
-3. `tests/schema_smoke.sql` : contrôles en lecture seule du schéma, du RLS et des buckets.
+1. `migrations/20261201203000_senti_core.sql` : socle métier multi-workspace, RLS et grants minimaux.
+2. `migrations/20261201203100_senti_storage.sql` : quatre buckets privés et policies d’objets par workspace.
+3. `migrations/20261201203200_survey_versions.sql` : snapshots de questionnaire versionnés, lecture membre, ajout éditeur et immutabilité SQL.
+4. `tests/schema_smoke.sql` : contrôles en lecture seule du schéma, du RLS, des versions immuables et des buckets.
 
-Les migrations utilisent `DROP POLICY IF EXISTS` et `DROP TRIGGER IF EXISTS` pour leurs objets nommés ; elles ne doivent pas être utilisées pour écraser un schéma divergent. Le smoke test contrôle maintenant la présence des policies et les buckets, mais ne remplace pas des tests RLS avec identités réelles. Les migrations ciblent PostgreSQL/Supabase et les rôles `anon`/`authenticated`, ainsi que `auth.users`, `auth.uid()`, `storage.buckets`, `storage.objects` et `storage.foldername()`. Elles ne sont **pas** des migrations Drizzle/MySQL et ne remplacent pas `drizzle/`.
+La migration des versions n’active pas de synchronisation distante : les brouillons existants restent dans `localStorage` et ne sont pas automatiquement copiés. Les snapshots sont des objets JSON persistés par version; mise à jour et suppression sont interdites, et les tests d’accès croisé restent à effectuer avec de vraies identités. Les migrations utilisent `DROP POLICY IF EXISTS` et `DROP TRIGGER IF EXISTS` pour leurs objets nommés ; elles ne doivent pas être utilisées pour écraser un schéma divergent. Le smoke test contrôle maintenant la présence des policies et les buckets, mais ne remplace pas des tests RLS avec identités réelles. Les migrations ciblent PostgreSQL/Supabase et les rôles `anon`/`authenticated`, ainsi que `auth.users`, `auth.uid()`, `storage.buckets`, `storage.objects` et `storage.foldername()`. Elles ne sont **pas** des migrations Drizzle/MySQL et ne remplacent pas `drizzle/`.
 
 ### Application future (après accès fourni et revue)
 
@@ -23,7 +24,7 @@ Les migrations utilisent `DROP POLICY IF EXISTS` et `DROP TRIGGER IF EXISTS` pou
 - Toute donnée métier durable porte `workspace_id`; les liens parent/enfant utilisent des clés étrangères composées pour empêcher l’association d’objets de workspaces différents.
 - Rôles : `owner`, `admin`, `analyst`, `viewer`. Les analysts peuvent modifier les objets éditables, les viewers lisent, les admins gèrent les membres non-owner. La création d’un workspace ajoute le créateur comme owner par trigger.
 - RLS activé sur chaque table applicative ; policies distinctes lecture/écriture selon le rôle. Les réponses d’enquête, diagnostics, runs, messages, citations, exports, veille collectée, références vectorielles, lineage et audit sont écrits par les Edge Functions/services, pas directement par le navigateur authentifié.
-- Les événements d’audit sont append-only. Les résultats gardent provider/modèle, identifiants de requête, états et réserves lorsque ces champs sont effectivement connus.
+- Les événements d’audit et les snapshots de versions d’enquête sont append-only. Chaque snapshot est associé à un survey et à son workspace, possède un numéro de version unique par questionnaire et conserve l’auteur/horodatage disponibles. Les résultats gardent provider/modèle, identifiants de requête, états et réserves lorsque ces champs sont effectivement connus.
 - Les policies Storage exigent que le premier segment du chemin soit l’UUID du workspace ; seuls owner/admin/analyst lisent ou écrivent les sources brutes. Les rôles viewer ne lisent pas les réponses brutes, les contenus Copilot ni les éléments collectés. Une URL signée reste un accès temporaire à une ressource privée, pas une ressource publique.
 - Les grants PostgreSQL sont minimaux et n’accordent aucun accès aux rôles anonymes ; ils complètent le RLS, sans le remplacer. Les policies Storage s’ajoutent à celles déjà présentes : inspecter et supprimer explicitement tout accès trop large préexistant. Les policies sont une base de départ à faire tester avec des identités viewer/analyst/admin et des workspaces croisés avant production.
 
@@ -70,3 +71,8 @@ Aucune donnée métier de démonstration n’est insérée. Les seules lignes g�
 - [Secrets des Edge Functions](https://supabase.com/docs/guides/functions/secrets)
 - [Database Migrations](https://supabase.com/docs/guides/deployment/database-migrations)
 - [Database Testing](https://supabase.com/docs/guides/database/testing)
+
+
+## Façade des neuf ports (état local)
+
+`client/src/integrations/port-facade.ts` définit le contrat de transport `1.0` et un point de remplacement commun; les appels JSON métier passent par cette façade. Son adaptateur actuel ne fait que déléguer au client HTTP navigateur existant et est identifié comme compatibilité, pas comme proxy sécurisé. Il ne cache donc pas les URLs ni les Bearer configurés pour les tests. Les requêtes JSON, health-check et multipart transitent maintenant par cette même façade remplaçable; le multipart transmet le fichier source original. Avant production, installer un adaptateur serveur contrôlant identité/workspace et gardant URLs internes, tokens fournisseurs et secrets hors du navigateur. Aucun serveur n’a été activé.
