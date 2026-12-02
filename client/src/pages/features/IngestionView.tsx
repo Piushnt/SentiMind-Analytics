@@ -1,253 +1,173 @@
 import { useMemo, useRef, useState } from "react";
 import {
-  Activity,
   AlertTriangle,
-  ArrowDownToLine,
-  ArrowRight,
-  Bot,
-  Boxes,
-  Braces,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  CircleHelp,
-  CircleDot,
-  ClipboardList,
-  Cloud,
-  Code2,
-  Database,
-  FileChartColumn,
-  FileCode2,
+  FileSpreadsheet,
   FileText,
-  Gauge,
-  Globe2,
-  HeartPulse,
-  Inbox,
-  Layers3,
   LockKeyhole,
-  Menu,
-  MessageSquareText,
-  Network,
-  Plus,
-  Search,
-  Send,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
+  RefreshCw,
   Upload,
-  Workflow,
-  X,
-  type LucideIcon,
 } from "lucide-react";
-import type {
-  DatasetInspection,
-  GuardrailRequest,
-  IntentRequest,
-  IntentResponse,
-  PortConfig,
-  PortHealth,
-  PortId,
-  SurveyDraft,
-  SurveyQuestion,
-} from "../../integrations/contracts";
-import { PORTS, PORT_BY_ID } from "../../integrations/registry";
-import {
-  loadPortConfigs,
-  portReadiness,
-  savePortConfigs,
-  type PortConfigs,
-} from "../../integrations/http-client";
-import { portFacade } from "../../integrations/port-facade";
-import {
-  usePortState,
-  type PortState,
-} from "../../integrations/use-port-state";
-import {
-  EmptyState,
-  SectionHeader,
-  ServiceNotice,
-  StatePill,
-} from "../../components/sentimind/Primitives";
+import type { DatasetInspection } from "../../integrations/contracts";
 import {
   inspectGrid,
   parseCsv,
   preparePreview,
 } from "../../integrations/ingestion-preview";
+import {
+  EmptyState,
+  SectionHeader,
+} from "../../components/sentimind/Primitives";
 
-const sizeLabel = (bytes: number) =>
-  bytes < 1024
-    ? `${bytes} o`
-    : bytes < 1024 * 1024
-      ? `${(bytes / 1024).toFixed(1)} Ko`
-      : `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+const META_KEY = "sentimind.dataset.meta";
+const PLAN_KEY = "sentimind.intent.planId";
 
-export function IngestionView({
-  configs,
-  health,
-  token,
-}: {
-  configs: PortConfigs;
-  health: Record<string, PortHealth>;
-  token: string;
-}) {
-  const input = useRef<HTMLInputElement>(null);
+function clearPreviousInspection() {
+  try {
+    sessionStorage.removeItem(META_KEY);
+    sessionStorage.removeItem(PLAN_KEY);
+  } catch {
+    // The current view still clears its in-memory state if storage is unavailable.
+  }
+}
+
+function sizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+}
+
+export function IngestionView() {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const inspectionId = useRef(0);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [data, setData] = useState<DatasetInspection | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState("");
   const [options, setOptions] = useState({
     normalizeHeaders: true,
     trimWhitespace: true,
-    anonymizePii: false,
   });
   const preview = useMemo(
     () => (data ? preparePreview(data.headers, data.rows, options) : null),
     [data, options]
   );
+
   async function inspect(file?: File) {
     if (!file) return;
+    const currentInspection = ++inspectionId.current;
+    clearPreviousInspection();
     setError("");
-    setResult("");
+    setData(null);
     setSelectedFile(file);
+    setBusy(true);
     try {
+      const extension = file.name.toLowerCase().split(".").pop();
       let grid: unknown[][];
-      const ext = file.name.toLowerCase().split(".").pop();
-      if (ext === "csv") grid = parseCsv(await file.text());
-      else if (ext === "xlsx") {
+      if (extension === "csv") {
+        grid = parseCsv(await file.text());
+      } else if (extension === "xlsx") {
         const XLSX = await import("xlsx");
         const workbook = XLSX.read(await file.arrayBuffer(), {
           type: "array",
           cellDates: false,
         });
-        const first = workbook.SheetNames[0];
-        if (!first)
-          throw new Error("Le classeur réel ne contient aucune feuille.");
-        grid = XLSX.utils.sheet_to_json(workbook.Sheets[first], {
+        const firstSheet = workbook.SheetNames[0];
+        if (!firstSheet)
+          throw new Error("Ce classeur ne contient aucune feuille.");
+        grid = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], {
           header: 1,
           raw: false,
           defval: "",
         }) as unknown[][];
-      } else
+      } else {
         throw new Error(
-          "Format non pris en charge : sélectionnez un fichier CSV ou XLSX."
+          "Format non pris en charge. Choisissez un fichier CSV ou XLSX."
         );
+      }
       const inspected = inspectGrid(grid);
-      setData({
+      if (inspectionId.current !== currentInspection) return;
+      const result: DatasetInspection = {
         fileName: file.name,
         fileSize: file.size,
         headers: inspected.headers,
         rows: inspected.rows,
         rowCount: inspected.rows.length,
-        format: ext as "csv" | "xlsx",
-      });
-      sessionStorage.setItem(
-        "sentimind.dataset.meta",
-        JSON.stringify({
-          fileName: file.name,
-          rowCount: inspected.rows.length,
-          headers: inspected.headers,
-        })
-      );
-      sessionStorage.removeItem("sentimind.intent.planId");
-    } catch (cause) {
-      setData(null);
-      setSelectedFile(null);
-      setError(
-        cause instanceof Error ? cause.message : "Inspection locale impossible."
-      );
-    }
-  }
-  const sendFile = async () => {
-    if (!data || !selectedFile) {
-      setError("Choisissez ou déposez un fichier avant l’envoi au service.");
-      return;
-    }
-    const config = configs.ingestion;
-    if (!config.enabled || !config.baseUrl) {
-      setError(
-        "Le port Ingestion n’est pas activé/configuré : aucun fichier n’a été envoyé."
-      );
-      return;
-    }
-    setBusy(true);
-    setError("");
-    setResult("");
-    try {
-      const body = new FormData();
-      body.append("file", selectedFile);
-      body.append("schemaVersion", "1.0");
-      body.append("options", JSON.stringify(options));
-      const parsed = await portFacade.upload("ingestion", config, body, token);
-      setResult(JSON.stringify(parsed, null, 2));
-      const received =
-        parsed &&
-          typeof parsed === "object" &&
-          !Array.isArray(parsed) &&
-          "data" in parsed
-          ? parsed.data
-          : parsed;
-      if (
-        received &&
-        typeof received === "object" &&
-        !Array.isArray(received) &&
-        "datasetId" in received &&
-        typeof received.datasetId === "string"
-      ) {
-        const previous = JSON.parse(
-          sessionStorage.getItem("sentimind.dataset.meta") ?? "null"
-        ) as Record<string, unknown> | null;
-        if (previous)
-          sessionStorage.setItem(
-            "sentimind.dataset.meta",
-            JSON.stringify({ ...previous, serverDatasetId: received.datasetId })
-          );
+        format: extension as "csv" | "xlsx",
+      };
+      setData(result);
+      try {
+        sessionStorage.setItem(
+          META_KEY,
+          JSON.stringify({
+            fileName: result.fileName,
+            rowCount: result.rowCount,
+            headers: result.headers,
+          })
+        );
+      } catch {
+        // The file remains available in this view even if session storage is blocked.
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Échec de transfert.");
+      if (inspectionId.current !== currentInspection) return;
+      setData(null);
+      setSelectedFile(null);
+      clearPreviousInspection();
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Le fichier n’a pas pu être inspecté."
+      );
     } finally {
-      setBusy(false);
+      if (inspectionId.current === currentInspection) setBusy(false);
     }
+  }
+
+  const chooseFile = (file?: File) => {
+    if (file) void inspect(file);
   };
+
   return (
     <>
       <SectionHeader
-        eyebrow="MODULE 02 · MVP"
-        title="Ingestion des données"
-        description="Prévisualisez un fichier avant de l’envoyer au service."
-        action={<span className="tag tag-mvp">CSV · XLSX</span>}
+        eyebrow="DONNÉES"
+        title="Ingestion"
+        description="Inspectez un fichier dans votre navigateur avant toute intégration de données."
       />
-      <ServiceNotice id="ingestion" configs={configs} health={health} />
-      <div
+      <section
         className="panel upload-panel"
         onDragOver={event => event.preventDefault()}
         onDrop={event => {
           event.preventDefault();
-          void inspect(event.dataTransfer.files[0]);
+          chooseFile(event.dataTransfer.files[0]);
         }}
       >
         <input
-          ref={input}
+          ref={inputRef}
           className="sr-only"
           type="file"
           accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          onChange={e => void inspect(e.target.files?.[0])}
+          onChange={event => {
+            chooseFile(event.target.files?.[0]);
+            event.currentTarget.value = "";
+          }}
+          aria-label="Choisir un fichier CSV ou XLSX"
         />
         <div className="upload-intro">
-          <div className="upload-icon">
-            <Upload size={20} />
-          </div>
+          <span className="upload-icon">
+            <Upload size={19} />
+          </span>
           <div>
-            <h2>Sélectionner un fichier réel</h2>
-            <p>CSV ou XLSX · aucun envoi avant votre clic.</p>
+            <h2>Inspecter un fichier</h2>
+            <p>CSV ou XLSX · l’inspection reste dans ce navigateur.</p>
           </div>
           <button
+            type="button"
             className="button button-primary"
-            onClick={() => input.current?.click()}
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
           >
             <Upload size={15} />
-            Choisir un fichier
+            {data ? "Choisir un autre fichier" : "Choisir un fichier"}
           </button>
         </div>
         {error && (
@@ -256,53 +176,70 @@ export function IngestionView({
             {error}
           </div>
         )}
-        {data ? (
+        {busy && (
+          <p className="loading-note" role="status">
+            <RefreshCw size={15} className="spin" />
+            Lecture du fichier…
+          </p>
+        )}
+        {data && !busy ? (
           <>
             <div className="file-summary">
               <span className="file-type-icon">
-                <FileText size={18} />
+                {data.format === "csv" ? (
+                  <FileText size={18} />
+                ) : (
+                  <FileSpreadsheet size={18} />
+                )}
               </span>
-              <div>
-                <strong>{data.fileName}</strong>
+              <div className="dataset-info">
+                <strong title={data.fileName}>{data.fileName}</strong>
                 <span>
                   {sizeLabel(data.fileSize)} ·{" "}
-                  {data.rowCount.toLocaleString("fr-FR")} ligne(s) détectée(s) ·
-                  première feuille lue ici
+                  {data.rowCount.toLocaleString("fr-FR")} lignes ·{" "}
+                  {data.headers.length} colonnes
                 </span>
               </div>
-              <StatePill
-                state="configured-unverified"
-                label="Lu dans le navigateur"
-              />
+              <span className="local-tag">
+                <LockKeyhole size={12} /> Dans le navigateur
+              </span>
             </div>
             <div className="preview-heading">
               <div>
-                <span className="eyebrow">APERÇU PRÉPARÉ · LOCAL</span>
-                <h3>{preview?.headers.length ?? 0} colonnes détectées</h3>
+                <span className="eyebrow">APERÇU</span>
+                <h3>{preview?.headers.length ?? 0} colonnes</h3>
               </div>
               <span className="muted-caption">
-                12 premières lignes · fichier source inchangé
+                {preview?.rows.length ?? 0} premières lignes · fichier source
+                inchangé
               </span>
             </div>
-            <div className="table-wrap">
+            <div
+              className="table-wrap"
+              role="region"
+              aria-label="Aperçu du fichier"
+              tabIndex={0}
+            >
               <table>
                 <thead>
                   <tr>
-                    {preview?.headers.map((h, i) => (
-                      <th key={`${h}-${i}`}>
-                        <span>{h}</span>
-                        <small>Col. {i + 1}</small>
+                    {preview?.headers.map((header, index) => (
+                      <th key={`${header}-${index}`} scope="col">
+                        <span>{header}</span>
+                        <small>Col. {index + 1}</small>
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {preview?.rows.length ? (
-                    preview.rows.map((row, i) => (
-                      <tr key={i}>
-                        {preview.headers.map((_, j) => (
-                          <td key={j}>
-                            {row[j] || <span className="empty-cell">vide</span>}
+                    preview.rows.map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        {preview.headers.map((_, columnIndex) => (
+                          <td key={columnIndex}>
+                            {row[columnIndex] || (
+                              <span className="empty-cell">vide</span>
+                            )}
                           </td>
                         ))}
                       </tr>
@@ -311,7 +248,7 @@ export function IngestionView({
                     <tr>
                       <td colSpan={preview?.headers.length ?? 1}>
                         <span className="muted-caption">
-                          Le fichier ne contient que les en-têtes.
+                          Aucune ligne de réponse détectée.
                         </span>
                       </td>
                     </tr>
@@ -321,107 +258,62 @@ export function IngestionView({
             </div>
             <details className="advanced-options">
               <summary>
-                <span>
-                  <b>Options de préparation</b>
-                  <small>Aperçu local · fichier source conservé</small>
-                </span>
-                <ChevronDown size={15} />
+                Options de l’aperçu{" "}
+                <span className="muted-caption">N’altèrent pas le fichier</span>
               </summary>
-              <div className="cleaning-options">
-                <div>
-                  <span className="eyebrow">PRÉPARATION</span>
-                  <h3>Options à transmettre</h3>
-                  <p>
-                    L’aperçu se met à jour localement. Au clic, le fichier
-                    original et ces options sont transmis au service.
-                  </p>
-                </div>
-                <div className="switch-list">
-                  {(
-                    [
-                      {
-                        key: "normalizeHeaders",
-                        label: "Normaliser les en-têtes",
-                      },
-                      {
-                        key: "trimWhitespace",
-                        label: "Retirer les espaces superflus",
-                      },
-                      {
-                        key: "anonymizePii",
-                        label: "Demander l’anonymisation PII / RGPD",
-                      },
-                    ] as const
-                  ).map(item => (
-                    <label key={item.key} className="switch-label">
-                      <span>{item.label}</span>
-                      <input
-                        type="checkbox"
-                        checked={options[item.key]}
-                        onChange={e =>
-                          setOptions(v => ({
-                            ...v,
-                            [item.key]: e.target.checked,
-                          }))
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
+              <div className="switch-list">
+                <label className="switch-label">
+                  <span>Normaliser les en-têtes affichés</span>
+                  <input
+                    type="checkbox"
+                    checked={options.normalizeHeaders}
+                    onChange={event =>
+                      setOptions(current => ({
+                        ...current,
+                        normalizeHeaders: event.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+                <label className="switch-label">
+                  <span>Retirer les espaces superflus dans l’aperçu</span>
+                  <input
+                    type="checkbox"
+                    checked={options.trimWhitespace}
+                    onChange={event =>
+                      setOptions(current => ({
+                        ...current,
+                        trimWhitespace: event.target.checked,
+                      }))
+                    }
+                  />
+                </label>
               </div>
             </details>
-            <div className="form-footer">
-              <span className="local-note">
-                <LockKeyhole size={13} />
-                Clic = envoi du fichier complet
-              </span>
-              <button
-                className="button button-primary"
-                disabled={
-                  busy ||
-                  !configs.ingestion.enabled ||
-                  !configs.ingestion.baseUrl
-                }
-                onClick={() => void sendFile()}
-              >
-                {busy
-                  ? "Envoi réel en cours…"
-                  : "Envoyer le fichier au service"}
-                <ArrowRight size={15} />
-              </button>
-            </div>
+            <p className="privacy-note">
+              <LockKeyhole size={14} /> Le contenu du fichier n’est pas envoyé.
+              Quitter ou recharger cette page efface l’aperçu de la session.
+            </p>
           </>
-        ) : (
+        ) : !busy && !error ? (
           <div className="upload-placeholder">
-            <div className="upload-cloud">
-              <Upload size={22} />
-            </div>
-            <h3>Vos données, votre contrôle</h3>
-            <p>Choisissez un fichier pour afficher son aperçu.</p>
+            <EmptyState
+              icon={FileSpreadsheet}
+              title="Aucun fichier inspecté"
+              detail="Choisissez ou déposez un fichier CSV ou XLSX pour consulter sa structure."
+            />
           </div>
+        ) : null}
+        {selectedFile && !data && !busy && error && (
+          <button
+            type="button"
+            className="button button-quiet"
+            onClick={() => inputRef.current?.click()}
+          >
+            Choisir un autre fichier
+          </button>
         )}
-        {result && (
-          <details className="response-details">
-            <summary>
-              <Braces size={14} />
-              Consulter la réponse réelle brute
-            </summary>
-            <pre className="response-code">{result}</pre>
-          </details>
-        )}
-      </div>
-      <details className="future-formats-details">
-        <summary>
-          <span>
-            <span className="eyebrow">EXTENSION PRÉVUE</span>
-            <strong>Autres sources de données</strong>
-          </span>
-          <span className="tag tag-future">À brancher</span>
-        </summary>
-        <p>
-          JSON, PDF, SQL et connecteurs seront ajoutés avec leurs adaptateurs.
-        </p>
-      </details>
+      </section>
     </>
   );
 }

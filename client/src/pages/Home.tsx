@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AppFrame } from "../components/sentimind/AppFrame";
-import { usePortState } from "../integrations/use-port-state";
 import Overview from "./Overview";
 import { ConnectionsView } from "./features/ConnectionsView";
 import { IngestionView } from "./features/IngestionView";
@@ -21,8 +20,9 @@ function readTheme(): Theme {
 
 export default function Home() {
   const [path, navigate] = useLocation();
-  const portState = usePortState();
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [surveyDirty, setSurveyDirty] = useState(false);
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -30,36 +30,35 @@ export default function Home() {
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
-      /* Le choix reste actif pour cette session même si le stockage est indisponible. */
+      // The active preference remains applied for this page view.
     }
   }, [theme]);
 
+  useEffect(() => {
+    dirtyRef.current = surveyDirty;
+  }, [surveyDirty]);
+
+  const navigateSafely = (destination: string) => {
+    if (path === "/surveys" && destination !== path && dirtyRef.current) {
+      const leave = window.confirm(
+        "Des modifications ne sont pas enregistrées. Quitter cette page ?"
+      );
+      if (!leave) return;
+      dirtyRef.current = false;
+      setSurveyDirty(false);
+    }
+    navigate(destination);
+  };
+
   return (
-    <AppFrame path={path} navigate={navigate}>
-      {path === "/" ? (
-        <Overview
-          navigate={navigate}
-          configs={portState.configs}
-          health={portState.health}
-        />
-      ) : null}
+    <AppFrame path={path} navigate={navigateSafely}>
+      {path === "/" ? <Overview navigate={navigateSafely} /> : null}
       {path === "/surveys" ? (
-        <SurveyView
-          configs={portState.configs}
-          health={portState.health}
-          token={portState.token}
-        />
+        <SurveyView onDirtyChange={setSurveyDirty} />
       ) : null}
-      {path === "/ingestion" ? (
-        <IngestionView
-          configs={portState.configs}
-          health={portState.health}
-          token={portState.token}
-        />
-      ) : null}
+      {path === "/ingestion" ? <IngestionView /> : null}
       {path === "/connections" ? (
         <ConnectionsView
-          {...portState}
           theme={theme}
           onToggleTheme={() =>
             setTheme(current => (current === "dark" ? "light" : "dark"))
@@ -74,19 +73,16 @@ export default function Home() {
         "/nlp",
         "/copilot",
       ].includes(path) ? (
-        <ModuleView
-          path={path}
-          configs={portState.configs}
-          health={portState.health}
-          navigate={navigate}
-          token={portState.token}
-        />
+        <ModuleView path={path} navigate={navigateSafely} />
       ) : null}
       <footer className="app-footer">
         <span>
           SentiMind Analytics <i /> Interface explicable
         </span>
-        <span>Aucune analyse n’est exécutée sans service réel.</span>
+        <span>
+          Les analyses restent inactives tant qu’un moteur réel n’est pas
+          disponible.
+        </span>
       </footer>
     </AppFrame>
   );

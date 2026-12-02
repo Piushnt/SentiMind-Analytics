@@ -1,43 +1,30 @@
-import {
-  Activity,
-  ArrowRight,
-  ClipboardList,
-  Database,
-  FileChartColumn,
-  Upload,
-  Workflow,
-} from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import type {
-  PortHealth,
-  SurveyDraft,
-  SurveyQuestion,
-} from "../integrations/contracts";
-import { PORTS } from "../integrations/registry";
-import { portReadiness, type PortConfigs } from "../integrations/http-client";
+import {
+  ArrowRight,
+  ClipboardList,
+  Database,
+  FileSpreadsheet,
+  Rows3,
+  Workflow,
+} from "lucide-react";
+import type { SurveyDraft, SurveyQuestion } from "../integrations/contracts";
 import { EmptyState, SectionHeader } from "../components/sentimind/Primitives";
 
-type OverviewProps = {
-  navigate: (path: string) => void;
-  configs: PortConfigs;
-  health: Record<string, PortHealth>;
-};
 type DatasetMeta = { fileName: string; rowCount: number; headers: string[] };
-const colors = ["#a9d2f1", "#a7e1ca", "#f1e08f", "#f6b4a3"];
+type OverviewProps = { navigate: (path: string) => void };
+const chartColors = ["#a9d2f1", "#a7e1ca", "#f1e08f", "#f6b4a3"];
 
-function getDataset(): DatasetMeta | null {
+function readDataset(): DatasetMeta | null {
   try {
     const raw = sessionStorage.getItem("sentimind.dataset.meta");
     if (!raw) return null;
@@ -45,23 +32,24 @@ function getDataset(): DatasetMeta | null {
     if (!value || typeof value !== "object" || Array.isArray(value))
       return null;
     const record = value as Record<string, unknown>;
-    return typeof record.fileName === "string" &&
-      typeof record.rowCount === "number" &&
-      Array.isArray(record.headers)
-      ? {
-        fileName: record.fileName,
-        rowCount: record.rowCount,
-        headers: record.headers.filter(
-          (item): item is string => typeof item === "string"
-        ),
-      }
-      : null;
+    if (
+      typeof record.fileName !== "string" ||
+      typeof record.rowCount !== "number" ||
+      !Array.isArray(record.headers) ||
+      !record.headers.every(item => typeof item === "string")
+    )
+      return null;
+    return {
+      fileName: record.fileName,
+      rowCount: record.rowCount,
+      headers: record.headers as string[],
+    };
   } catch {
     return null;
   }
 }
 
-function getDrafts(): SurveyDraft[] {
+function readDrafts(): SurveyDraft[] {
   try {
     const value: unknown = JSON.parse(
       localStorage.getItem("sentimind.surveys.v1") ?? "[]"
@@ -72,7 +60,6 @@ function getDrafts(): SurveyDraft[] {
         return [];
       const record = entry as Record<string, unknown>;
       if (
-        record.state !== "draft" ||
         typeof record.id !== "string" ||
         typeof record.title !== "string" ||
         typeof record.updatedAt !== "string" ||
@@ -98,40 +85,17 @@ function getDrafts(): SurveyDraft[] {
   }
 }
 
-export default function Overview({ navigate, configs, health }: OverviewProps) {
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "date non précisée"
+    : date.toLocaleDateString("fr-FR");
+}
+
+export default function Overview({ navigate }: OverviewProps) {
   const reduceMotion = useReducedMotion() ?? false;
-  const dataset = getDataset();
-  const drafts = getDrafts();
-  const states = PORTS.map(
-    port => health[port.id] ?? portReadiness(configs[port.id])
-  );
-  const available = states.filter(item => item.state === "available").length;
-  const configured = PORTS.filter(
-    port => configs[port.id].enabled && configs[port.id].baseUrl.trim()
-  ).length;
-  const statusRows = [
-    {
-      name: "Disponible",
-      total: states.filter(item => item.state === "available").length,
-    },
-    {
-      name: "Indisponible",
-      total: states.filter(item => item.state === "unavailable").length,
-    },
-    {
-      name: "Erreur",
-      total: states.filter(item => item.state === "error").length,
-    },
-    {
-      name: "Non vérifié",
-      total: states.filter(item => item.state === "configured-unverified")
-        .length,
-    },
-    {
-      name: "Non configuré",
-      total: states.filter(item => item.state === "not-configured").length,
-    },
-  ];
+  const dataset = readDataset();
+  const drafts = readDrafts().filter(draft => draft.state === "draft");
   const questionTypes = [
     { name: "Choix", total: 0 },
     { name: "Échelle", total: 0 },
@@ -139,77 +103,80 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
   ];
   drafts.forEach(draft =>
     draft.questions.forEach(question => {
-      if (question.type === "choice") questionTypes[0].total++;
-      else if (question.type === "scale") questionTypes[1].total++;
-      else if (question.type === "open") questionTypes[2].total++;
+      if (question.type === "choice") questionTypes[0].total += 1;
+      if (question.type === "scale") questionTypes[1].total += 1;
+      if (question.type === "open") questionTypes[2].total += 1;
     })
+  );
+  const questionTotal = questionTypes.reduce(
+    (sum, item) => sum + item.total,
+    0
   );
   const metrics = [
     {
-      label: "Sources",
+      label: "Fichier inspecté",
       value: dataset ? "1" : "0",
-      detail: dataset?.fileName ?? "Aucune source",
-      dark: true,
+      detail: dataset ? dataset.fileName : "Aucun aperçu local",
+      icon: FileSpreadsheet,
+      tone: "sky",
+    },
+    {
+      label: "Lignes",
+      value: dataset ? dataset.rowCount.toLocaleString("fr-FR") : "—",
+      detail: dataset ? "détectées dans ce fichier" : "Après inspection",
+      icon: Rows3,
+      tone: "mint",
+    },
+    {
+      label: "Colonnes",
+      value: dataset ? String(dataset.headers.length) : "—",
+      detail: dataset ? "détectées dans ce fichier" : "Après inspection",
       icon: Database,
+      tone: "lemon",
     },
     {
-      label: "Ports configurés",
-      value: String(configured),
-      detail: `${PORTS.length} au total`,
-      dark: false,
-      icon: Activity,
-    },
-    {
-      label: "Brouillons locaux",
+      label: "Brouillons",
       value: String(drafts.length),
-      detail: "Dans ce navigateur",
-      dark: false,
+      detail: "sur cet appareil",
       icon: ClipboardList,
-    },
-    {
-      label: "Ports disponibles",
-      value: String(available),
-      detail: "Tests réussis",
-      dark: true,
-      icon: FileChartColumn,
+      tone: "coral",
     },
   ];
-  const hasQuestions = questionTypes.some(item => item.total > 0);
 
   return (
     <>
       <SectionHeader
-        eyebrow="ESPACE DE TRAVAIL"
+        eyebrow="ESPACE D’ANALYSE"
         title="Vue d’ensemble"
-        description="Données et états observés."
+        description="Vos brouillons et les aperçus de données présents dans cette session."
         action={
           <button
             className="button button-primary"
             onClick={() => navigate(dataset ? "/intent" : "/ingestion")}
           >
-            {dataset ? <Workflow size={15} /> : <Upload size={15} />}{" "}
-            {dataset ? "Continuer l’analyse" : "Importer des données"}
-            <ArrowRight size={14} />
+            {dataset ? <Workflow size={16} /> : <ArrowRight size={16} />}
+            {dataset ? "Préparer l’analyse" : "Inspecter un fichier"}
           </button>
         }
       />
+
       <motion.section
         className="overview-metrics"
-        aria-label="Indicateurs observés"
-        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        aria-label="Indicateurs de l’espace de travail"
+        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{
-          duration: reduceMotion ? 0 : 0.35,
-          staggerChildren: reduceMotion ? 0 : 0.06,
+          duration: reduceMotion ? 0 : 0.32,
+          staggerChildren: reduceMotion ? 0 : 0.05,
         }}
       >
-        {metrics.map(({ label, value, detail, dark, icon: Icon }) => (
+        {metrics.map(({ label, value, detail, icon: Icon, tone }) => (
           <motion.article
-            className={`metric-card ${dark ? "metric-card-dark" : ""}`}
+            className={`metric-card metric-card-${tone}`}
             key={label}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.3 }}
+            transition={{ duration: reduceMotion ? 0 : 0.28 }}
           >
             <div className="metric-top">
               <span>{label}</span>
@@ -224,229 +191,175 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
           </motion.article>
         ))}
       </motion.section>
+
       <div className="overview-chart-grid">
-        <section className="panel gauge-panel">
+        <section className="panel question-chart-panel">
           <div className="panel-header">
             <div>
-              <span className="eyebrow">CONNECTIVITÉ</span>
-              <h2>Disponibilité</h2>
+              <span className="eyebrow">QUESTIONNAIRES LOCAUX</span>
+              <h2>Questions par type</h2>
             </div>
+            <span className="count-badge">{questionTotal}</span>
           </div>
           <p className="panel-intro">
-            Services joignables · {PORTS.length} ports.
+            Répartition calculée depuis les brouillons de ce navigateur.
           </p>
-          <div className="gauge-wrap">
-            <ResponsiveContainer width="100%" height={210}>
-              <PieChart>
-                <Pie
-                  data={[
-                    { name: "Disponible", value: available },
-                    { name: "Autres états", value: PORTS.length - available },
-                  ]}
-                  dataKey="value"
-                  startAngle={90}
-                  endAngle={-270}
-                  innerRadius={68}
-                  outerRadius={88}
-                  stroke="none"
-                  isAnimationActive={!reduceMotion}
+          {questionTotal > 0 ? (
+            <div className="chart-holder overview-question-chart">
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart
+                  data={questionTypes}
+                  layout="vertical"
+                  margin={{ left: 8, right: 22, top: 8, bottom: 8 }}
                 >
-                  <Cell fill="#a7e1ca" />
-                  <Cell fill="#dededb" />
-                </Pie>
-                <Tooltip
-                  formatter={value => [`${value} / ${PORTS.length}`, "Ports"]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="gauge-center">
-              <strong>{Math.round((available / PORTS.length) * 100)}%</strong>
-              <span>
-                {available} sur {PORTS.length}
-              </span>
+                  <CartesianGrid
+                    horizontal={false}
+                    stroke="var(--chart-grid)"
+                  />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    tick={{ fontSize: 12, fill: "var(--chart-text)" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={86}
+                    tick={{ fontSize: 13, fill: "var(--chart-text)" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    formatter={value => [`${value} question(s)`, "Total"]}
+                    contentStyle={{
+                      borderRadius: 12,
+                      border: "1px solid var(--line)",
+                      background: "var(--paper)",
+                      color: "var(--ink)",
+                    }}
+                  />
+                  <Bar
+                    dataKey="total"
+                    radius={[0, 8, 8, 0]}
+                    maxBarSize={28}
+                    isAnimationActive={!reduceMotion}
+                    animationDuration={580}
+                  >
+                    {questionTypes.map((item, index) => (
+                      <Cell key={item.name} fill={chartColors[index]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-          </div>
+          ) : (
+            <EmptyState
+              icon={ClipboardList}
+              title="Aucune question enregistrée"
+              detail="Ajoutez des questions à un brouillon pour afficher cette répartition."
+              action={
+                <button
+                  className="button button-secondary"
+                  onClick={() => navigate("/surveys")}
+                >
+                  Créer un questionnaire <ArrowRight size={14} />
+                </button>
+              }
+            />
+          )}
         </section>
-        <section className="panel status-chart-panel">
+
+        <section className="panel dataset-panel">
           <div className="panel-header">
             <div>
-              <span className="eyebrow">ÉTATS OBSERVÉS</span>
-              <h2>Connexions</h2>
+              <span className="eyebrow">APERÇU LOCAL</span>
+              <h2>Structure du fichier</h2>
             </div>
+            <span className="metric-icon">
+              <Database size={17} />
+            </span>
           </div>
-          <p className="panel-intro">État actuel des {PORTS.length} ports.</p>
-          <div className="chart-holder">
-            <ResponsiveContainer width="100%" height={240}>
-              <BarChart
-                data={statusRows}
-                layout="vertical"
-                margin={{ left: 14, right: 22, top: 5, bottom: 5 }}
+          {dataset ? (
+            <>
+              <div className="dataset-row">
+                <span className="dataset-file">
+                  <FileSpreadsheet size={18} />
+                </span>
+                <div className="dataset-info">
+                  <strong title={dataset.fileName}>{dataset.fileName}</strong>
+                  <span>
+                    {dataset.rowCount.toLocaleString("fr-FR")} lignes ·{" "}
+                    {dataset.headers.length} colonnes
+                  </span>
+                </div>
+              </div>
+              <div className="column-chip-list" aria-label="Colonnes détectées">
+                {dataset.headers.slice(0, 8).map((header, index) => (
+                  <span className="column-chip" key={`${header}-${index}`}>
+                    {header || `Colonne ${index + 1}`}
+                  </span>
+                ))}
+                {dataset.headers.length > 8 && (
+                  <span className="column-chip column-chip-more">
+                    +{dataset.headers.length - 8}
+                  </span>
+                )}
+              </div>
+              <p className="local-data-note">
+                Aperçu conservé dans cette session. Aucun fichier n’a été
+                transmis.
+              </p>
+              <button
+                className="button button-quiet full-button"
+                onClick={() => navigate("/ingestion")}
               >
-                <CartesianGrid horizontal={false} stroke="#e4e4e1" />
-                <XAxis
-                  type="number"
-                  allowDecimals={false}
-                  domain={[0, PORTS.length]}
-                  tick={{ fontSize: 10, fill: "#777772" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={94}
-                  tick={{ fontSize: 10, fill: "#555550" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip formatter={value => [`${value} port(s)`, "État"]} />
-                <Bar
-                  dataKey="total"
-                  fill="#a9d2f1"
-                  radius={[0, 5, 5, 0]}
-                  maxBarSize={22}
-                  isAnimationActive={!reduceMotion}
-                  animationDuration={550}
+                Revoir l’aperçu <ArrowRight size={14} />
+              </button>
+            </>
+          ) : (
+            <EmptyState
+              icon={Database}
+              title="Aucun fichier inspecté"
+              detail="Choisissez un CSV ou un XLSX pour voir ses colonnes et ses lignes."
+              action={
+                <button
+                  className="button button-secondary"
+                  onClick={() => navigate("/ingestion")}
                 >
-                  {statusRows.map((row, index) => (
-                    <Cell
-                      key={row.name}
-                      fill={
-                        index === 0
-                          ? colors[1]
-                          : index === 3
-                            ? colors[2]
-                            : index === 4
-                              ? colors[0]
-                              : colors[3]
-                      }
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+                  Inspecter un fichier <ArrowRight size={14} />
+                </button>
+              }
+            />
+          )}
         </section>
       </div>
-      <section className="panel question-chart-panel">
-        <div className="panel-header">
-          <div>
-            <span className="eyebrow">BROUILLONS LOCAUX</span>
-            <h2>Questions par type</h2>
-          </div>
-          <span className="count-badge">
-            {questionTypes.reduce((total, item) => total + item.total, 0)}
-          </span>
-        </div>
-        <p className="panel-intro">
-          Questions enregistrées dans vos brouillons.
-        </p>
-        {hasQuestions ? (
-          <div className="chart-holder question-chart">
-            <ResponsiveContainer width="100%" height={210}>
-              <BarChart
-                data={questionTypes}
-                margin={{ left: 8, right: 18, top: 8, bottom: 5 }}
-              >
-                <CartesianGrid vertical={false} stroke="#e4e4e1" />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 10, fill: "#555550" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 10, fill: "#777772" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  formatter={value => [`${value} question(s)`, "Type"]}
-                />
-                <Bar
-                  dataKey="total"
-                  fill="#a9d2f1"
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={58}
-                  isAnimationActive={!reduceMotion}
-                  animationDuration={650}
-                >
-                  {questionTypes.map((item, index) => (
-                    <Cell key={item.name} fill={colors[index]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        ) : (
-          <EmptyState
-            icon={ClipboardList}
-            title="Aucune question enregistrée"
-            detail="Créez un brouillon pour afficher les types de questions."
-            action={
-              <button
-                className="button button-secondary"
-                onClick={() => navigate("/surveys")}
-              >
-                Ouvrir les enquêtes
-                <ArrowRight size={14} />
-              </button>
-            }
-          />
-        )}
-      </section>
+
       <div className="overview-lower-grid">
         <section className="panel">
           <div className="panel-header">
             <div>
-              <span className="eyebrow">SOURCE DE SESSION</span>
-              <h2>Fichier sélectionné</h2>
-            </div>
-          </div>
-          {dataset ? (
-            <div className="dataset-row">
-              <span className="dataset-file">
-                <Database size={17} />
-              </span>
-              <div className="dataset-info">
-                <strong>{dataset.fileName}</strong>
-                <span>
-                  {dataset.rowCount.toLocaleString("fr-FR")} lignes ·{" "}
-                  {dataset.headers.length} colonnes
-                </span>
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              icon={Database}
-              title="Aucune source"
-              detail="Le fichier apparaît après son inspection."
-            />
-          )}
-        </section>
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <span className="eyebrow">STOCKAGE LOCAL</span>
-              <h2>Brouillons</h2>
+              <span className="eyebrow">VOTRE ESPACE</span>
+              <h2>Brouillons récents</h2>
             </div>
             <span className="count-badge">{drafts.length}</span>
           </div>
           {drafts.length ? (
             <div className="workspace-record-list">
-              {drafts.slice(0, 3).map(draft => (
+              {drafts.slice(0, 4).map(draft => (
                 <article className="workspace-record" key={draft.id}>
                   <span className="record-icon">
-                    <ClipboardList size={15} />
+                    <ClipboardList size={16} />
                   </span>
                   <div>
-                    <strong>{draft.title}</strong>
+                    <strong>{draft.title || "Sans titre"}</strong>
                     <small>
-                      {draft.questions.length} question(s) ·{" "}
-                      {new Date(draft.updatedAt).toLocaleDateString("fr-FR")}
+                      {draft.questions.length} question(s) · modifié le{" "}
+                      {formatDate(draft.updatedAt)}
                     </small>
                   </div>
+                  <span className="local-tag">Local</span>
                 </article>
               ))}
             </div>
@@ -454,13 +367,66 @@ export default function Overview({ navigate, configs, health }: OverviewProps) {
             <EmptyState
               icon={ClipboardList}
               title="Aucun brouillon"
-              detail="Vos brouillons apparaîtront ici."
+              detail="Les questionnaires enregistrés sur cet appareil apparaîtront ici."
+              action={
+                <button
+                  className="button button-secondary"
+                  onClick={() => navigate("/surveys")}
+                >
+                  Créer un questionnaire <ArrowRight size={14} />
+                </button>
+              }
             />
           )}
         </section>
+        <section className="panel journey-panel">
+          <div className="panel-header">
+            <div>
+              <span className="eyebrow">PARCOURS MÉTIER</span>
+              <h2>Étapes disponibles</h2>
+            </div>
+            <Workflow size={18} className="panel-symbol" />
+          </div>
+          <ol className="journey-list">
+            <li
+              className={
+                drafts.length ? "journey-step is-ready" : "journey-step"
+              }
+            >
+              <span className="journey-index">01</span>
+              <div>
+                <strong>Questionnaire</strong>
+                <small>
+                  {drafts.length
+                    ? `${drafts.length} brouillon(s) local(aux)`
+                    : "Créer un brouillon"}
+                </small>
+              </div>
+            </li>
+            <li className={dataset ? "journey-step is-ready" : "journey-step"}>
+              <span className="journey-index">02</span>
+              <div>
+                <strong>Inspection du fichier</strong>
+                <small>
+                  {dataset
+                    ? "Aperçu local présent"
+                    : "Choisir un fichier CSV ou XLSX"}
+                </small>
+              </div>
+            </li>
+            <li className="journey-step is-pending">
+              <span className="journey-index">03</span>
+              <div>
+                <strong>Contrôle et analyse</strong>
+                <small>Services non actifs — aucun résultat calculé</small>
+              </div>
+            </li>
+          </ol>
+        </section>
       </div>
       <p className="overview-footnote">
-        Les graphiques reflètent les données présentes dans cette session.
+        Les compteurs reflètent les données locales réellement présentes. Aucun
+        résultat analytique n’est généré dans cette vue.
       </p>
     </>
   );
