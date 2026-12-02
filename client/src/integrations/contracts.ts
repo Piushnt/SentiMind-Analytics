@@ -79,7 +79,12 @@ export interface DatasetInspection {
 
 export interface IntentRequest {
   schemaVersion: "1.0";
-  dataset: { fileName: string; columns: string[]; rowCount: number; datasetId?: string } | null;
+  dataset: {
+    fileName: string;
+    columns: string[];
+    rowCount: number;
+    datasetId?: string;
+  } | null;
   intent: string;
   mode: "quantitative" | "qualitative" | "hybrid";
 }
@@ -87,7 +92,12 @@ export interface IntentRequest {
 export interface IntentResponse {
   planId: string;
   summary: string;
-  steps: Array<{ id: string; engine: string; action: string; inputs: string[] }>;
+  steps: Array<{
+    id: string;
+    engine: string;
+    action: string;
+    inputs: string[];
+  }>;
   reservations: string[];
 }
 
@@ -104,7 +114,11 @@ export interface IngestionRequest {
   schemaVersion: "1.0";
   fileName: string;
   format: "csv" | "xlsx";
-  options: { normalizeHeaders: boolean; trimWhitespace: boolean; anonymizePii: boolean };
+  options: {
+    normalizeHeaders: boolean;
+    trimWhitespace: boolean;
+    anonymizePii: boolean;
+  };
   file: File;
 }
 

@@ -1,1 +1,14 @@
-{"routes":[{"path":"/","title":"Vue d’ensemble — SentiMind Analytics"},{"path":"/surveys","title":"Enquêtes — SentiMind Analytics"},{"path":"/ingestion","title":"Ingestion — SentiMind Analytics"},{"path":"/scraping","title":"Veille web — SentiMind Analytics"},{"path":"/guardrail","title":"Gouvernance — SentiMind Analytics"},{"path":"/intent","title":"Intention — SentiMind Analytics"},{"path":"/quant","title":"Analyse quantitative — SentiMind Analytics"},{"path":"/nlp","title":"Analyse qualitative — SentiMind Analytics"},{"path":"/copilot","title":"Copilote et audit — SentiMind Analytics"},{"path":"/connections","title":"Ports et connexions — SentiMind Analytics"}]}
+{
+  "routes": [
+    { "path": "/", "title": "Vue d’ensemble — SentiMind Analytics" },
+    { "path": "/surveys", "title": "Enquêtes — SentiMind Analytics" },
+    { "path": "/ingestion", "title": "Ingestion — SentiMind Analytics" },
+    { "path": "/scraping", "title": "Veille web — SentiMind Analytics" },
+    { "path": "/guardrail", "title": "Qualité — SentiMind Analytics" },
+    { "path": "/intent", "title": "Intention — SentiMind Analytics" },
+    { "path": "/quant", "title": "Quantitatif — SentiMind Analytics" },
+    { "path": "/nlp", "title": "Analyse qualitative — SentiMind Analytics" },
+    { "path": "/copilot", "title": "Copilote et audit — SentiMind Analytics" },
+    { "path": "/connections", "title": "Paramètres — SentiMind Analytics" }
+  ]
+}
