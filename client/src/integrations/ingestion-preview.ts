@@ -14,7 +14,7 @@ const MAX_PREVIEW_COLUMNS = 500;
 function detectDelimiter(text: string): string {
   const candidates = [",", ";", "\t", "|"];
   let quoted = false;
-  const counts = new Map(candidates.map((candidate) => [candidate, 0]));
+  const counts = new Map(candidates.map(candidate => [candidate, 0]));
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
     if (char === '"') {
@@ -26,8 +26,11 @@ function detectDelimiter(text: string): string {
       counts.set(char, (counts.get(char) ?? 0) + 1);
     }
   }
-  return candidates.reduce((best, candidate) =>
-    (counts.get(candidate) ?? 0) > (counts.get(best) ?? 0) ? candidate : best, ",");
+  return candidates.reduce(
+    (best, candidate) =>
+      (counts.get(candidate) ?? 0) > (counts.get(best) ?? 0) ? candidate : best,
+    ","
+  );
 }
 
 export function parseCsv(text: string): string[][] {
@@ -55,7 +58,7 @@ export function parseCsv(text: string): string[][] {
     } else if (!quoted && (char === "\n" || char === "\r")) {
       if (char === "\r" && source[index + 1] === "\n") index += 1;
       row.push(cell);
-      if (row.some((value) => value.length > 0)) rows.push(row);
+      if (row.some(value => value.length > 0)) rows.push(row);
       row = [];
       cell = "";
     } else {
@@ -63,47 +66,73 @@ export function parseCsv(text: string): string[][] {
     }
   }
 
-  if (quoted) throw new Error("CSV invalide : un champ entre guillemets n’est pas terminé.");
+  if (quoted)
+    throw new Error(
+      "CSV invalide : un champ entre guillemets n’est pas terminé."
+    );
   if (cell.length > 0 || row.length > 0) {
     row.push(cell);
-    if (row.some((value) => value.length > 0)) rows.push(row);
+    if (row.some(value => value.length > 0)) rows.push(row);
   }
   return rows;
 }
 
 export function inspectGrid(input: unknown[][]): InspectedGrid {
-  if (input.length === 0) throw new Error("Le fichier ne contient aucune ligne exploitable.");
+  if (input.length === 0)
+    throw new Error("Le fichier ne contient aucune ligne exploitable.");
   if (input.length - 1 > MAX_PREVIEW_ROWS) {
-    throw new Error(`Aperçu limité à ${MAX_PREVIEW_ROWS.toLocaleString("fr-FR")} lignes.`);
+    throw new Error(
+      `Aperçu limité à ${MAX_PREVIEW_ROWS.toLocaleString("fr-FR")} lignes.`
+    );
   }
-  const headers = (input[0] ?? []).map((value) => String(value ?? ""));
+  const headers = (input[0] ?? []).map(value => String(value ?? ""));
   if (headers.length === 0 || headers.length > MAX_PREVIEW_COLUMNS) {
-    throw new Error(`Le fichier doit contenir entre 1 et ${MAX_PREVIEW_COLUMNS} colonnes.`);
+    throw new Error(
+      `Le fichier doit contenir entre 1 et ${MAX_PREVIEW_COLUMNS} colonnes.`
+    );
   }
-  if (!headers.some((header) => header.trim().length > 0)) {
+  if (!headers.some(header => header.trim().length > 0)) {
     throw new Error("La première ligne ne contient aucun en-tête.");
   }
-  const rows = input.slice(1).filter((row) => row.some((value) => String(value ?? "").length > 0)).map((row, rowIndex) => {
-    if (row.length > headers.length && row.slice(headers.length).some((value) => String(value ?? "").length > 0)) {
-      throw new Error(`La ligne ${rowIndex + 2} contient plus de colonnes que l’en-tête.`);
-    }
-    return headers.map((_, columnIndex) => String(row[columnIndex] ?? ""));
-  });
+  const rows = input
+    .slice(1)
+    .filter(row => row.some(value => String(value ?? "").length > 0))
+    .map((row, rowIndex) => {
+      if (
+        row.length > headers.length &&
+        row.slice(headers.length).some(value => String(value ?? "").length > 0)
+      ) {
+        throw new Error(
+          `La ligne ${rowIndex + 2} contient plus de colonnes que l’en-tête.`
+        );
+      }
+      return headers.map((_, columnIndex) => String(row[columnIndex] ?? ""));
+    });
   return { headers, rows };
 }
 
 function normalizedHeader(header: string, index: number): string {
-  const base = header.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("fr-FR")
-    .replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "") || `colonne_${index + 1}`;
+  const base =
+    header
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLocaleLowerCase("fr-FR")
+      .replace(/[^\p{L}\p{N}]+/gu, "_")
+      .replace(/^_+|_+$/g, "") || `colonne_${index + 1}`;
   return base;
 }
 
-export function preparePreview(headers: string[], rows: string[][], options: PreviewPreparation): InspectedGrid {
+export function preparePreview(
+  headers: string[],
+  rows: string[][],
+  options: PreviewPreparation
+): InspectedGrid {
   const preparedHeaders = options.normalizeHeaders
     ? headers.map(normalizedHeader)
     : headers.map((header, index) => header.trim() || `Colonne ${index + 1}`);
   const used = new Set<string>();
-  const uniqueHeaders = preparedHeaders.map((header) => {
+  const uniqueHeaders = preparedHeaders.map(header => {
     let candidate = header;
     let suffix = 2;
     while (used.has(candidate)) {
@@ -115,9 +144,11 @@ export function preparePreview(headers: string[], rows: string[][], options: Pre
   });
   return {
     headers: uniqueHeaders,
-    rows: rows.slice(0, 12).map((row) => uniqueHeaders.map((_, index) => {
-      const value = row[index] ?? "";
-      return options.trimWhitespace ? value.trim() : value;
-    })),
+    rows: rows.slice(0, 12).map(row =>
+      uniqueHeaders.map((_, index) => {
+        const value = row[index] ?? "";
+        return options.trimWhitespace ? value.trim() : value;
+      })
+    ),
   };
 }
