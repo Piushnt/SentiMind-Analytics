@@ -44,6 +44,10 @@ export default function PublicSurveyPage({ token }: { token: string }) {
     document.documentElement.style.colorScheme = theme;
     let active = true;
     setLoading(true);
+    setSurvey(null);
+    setAnswers({});
+    setSubmitted(false);
+    setSubmitting(false);
     setError("");
     void getPublicSurvey(token)
       .then(result => {
