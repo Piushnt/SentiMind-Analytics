@@ -65,7 +65,12 @@ export interface SurveyDraft {
   questions: SurveyQuestion[];
   updatedAt: string;
   state: "draft" | "published";
-  publication?: { surveyId?: string; collectionUrl?: string };
+  publication?: {
+    surveyId?: string;
+    collectionUrl?: string;
+    versionNumber?: number;
+    publishedAt?: string;
+  };
 }
 
 export interface DatasetInspection {

@@ -9,16 +9,23 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { createSurveyRouter } from "../features/surveys/survey-router";
 import { InMemorySurveyRepository } from "../features/surveys/survey-service";
+import { createIngestionRouter } from "../features/ingestion/ingestion-router";
+import { InMemoryDatasetRepository } from "../features/ingestion/ingestion-service";
 
 async function startServer() {
   const app = express();
   const server = createServer(app);
   const surveyRepository = new InMemorySurveyRepository();
+  const datasetRepository = new InMemoryDatasetRepository();
   // Le service Survey est disponible uniquement pendant cette exécution du serveur.
   app.use(
     "/api/v1/surveys",
     express.json({ limit: "128kb" }),
     createSurveyRouter(surveyRepository)
+  );
+  app.use(
+    "/api/v1/datasets",
+    createIngestionRouter(datasetRepository, surveyRepository)
   );
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));

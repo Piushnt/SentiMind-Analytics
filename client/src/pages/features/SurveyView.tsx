@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Check,
+  ClipboardCopy,
   ClipboardList,
   FileText,
   LoaderCircle,
@@ -16,13 +17,22 @@ import {
   SurveyServiceError,
 } from "../../integrations/survey-service";
 import {
+  getResponseSummary,
+  publishSurveyVersion,
+  type ResponseSummary,
+} from "../../integrations/public-survey-service";
+import {
   EmptyState,
   SectionHeader,
 } from "../../components/sentimind/Primitives";
 
 const SURVEY_KEY = "sentimind.surveys.v1";
 const SESSION_VERSIONS_KEY = "sentimind.surveys.session-versions.v1";
-type SessionVersion = { surveyId: string; versionNumber: number };
+type SessionVersion = {
+  surveyId: string;
+  versionId: string;
+  versionNumber: number;
+};
 
 function readSessionVersions(): Record<string, SessionVersion> {
   try {
@@ -36,6 +46,7 @@ function readSessionVersions(): Record<string, SessionVersion> {
           !!entry &&
           typeof entry === "object" &&
           typeof (entry as Record<string, unknown>).surveyId === "string" &&
+          typeof (entry as Record<string, unknown>).versionId === "string" &&
           typeof (entry as Record<string, unknown>).versionNumber === "number"
       )
     ) as Record<string, SessionVersion>;
@@ -90,7 +101,31 @@ function readSurveys(): SurveyDraft[] {
           );
         }
       );
-      return [{ ...record, questions } as unknown as SurveyDraft];
+      const savedPublication =
+        record.publication && typeof record.publication === "object"
+          ? (record.publication as Record<string, unknown>)
+          : null;
+      const publication =
+        savedPublication &&
+        typeof savedPublication.surveyId === "string" &&
+        typeof savedPublication.collectionUrl === "string" &&
+        /^\/r\/[A-Za-z0-9_-]{20,80}$/.test(savedPublication.collectionUrl) &&
+        typeof savedPublication.versionNumber === "number" &&
+        typeof savedPublication.publishedAt === "string"
+          ? {
+              surveyId: savedPublication.surveyId,
+              collectionUrl: savedPublication.collectionUrl,
+              versionNumber: savedPublication.versionNumber,
+              publishedAt: savedPublication.publishedAt,
+            }
+          : undefined;
+      return [
+        {
+          ...record,
+          questions,
+          ...(publication ? { publication } : {}),
+        } as unknown as SurveyDraft,
+      ];
     });
   } catch {
     return [];
@@ -102,6 +137,14 @@ function safeDate(value: string): string {
   return Number.isNaN(date.getTime())
     ? "date non précisée"
     : date.toLocaleDateString("fr-FR");
+}
+
+function responseTimeLabel(value: string | null): string {
+  if (!value) return "Aucune réponse reçue pour le moment.";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Dernière réponse confirmée."
+    : `Dernière réponse : ${date.toLocaleString("fr-FR")}`;
 }
 
 function makeId(): string {
@@ -134,6 +177,12 @@ export function SurveyView({
   const [isDirty, setIsDirty] = useState(false);
   const [sessionVersions, setSessionVersions] =
     useState<Record<string, SessionVersion>>(readSessionVersions);
+  const [responseSummaries, setResponseSummaries] = useState<
+    Record<string, ResponseSummary>
+  >({});
+  const [responseErrors, setResponseErrors] = useState<Record<string, string>>(
+    {}
+  );
 
   const markDirty = () => {
     setIsDirty(true);
@@ -150,6 +199,61 @@ export function SurveyView({
     window.addEventListener("beforeunload", warnBeforeLeave);
     return () => window.removeEventListener("beforeunload", warnBeforeLeave);
   }, [isDirty]);
+
+  useEffect(() => {
+    const publications = surveys.flatMap(draft =>
+      draft.publication?.surveyId
+        ? [[draft.id, draft.publication.surveyId] as const]
+        : []
+    );
+    if (publications.length === 0) {
+      setResponseSummaries({});
+      setResponseErrors({});
+      return;
+    }
+
+    let active = true;
+    const refreshSummaries = async () => {
+      const results = await Promise.all(
+        publications.map(async ([draftId, surveyId]) => {
+          try {
+            return [draftId, await getResponseSummary(surveyId)] as const;
+          } catch (cause) {
+            return [
+              draftId,
+              cause instanceof Error
+                ? cause.message
+                : "Le suivi des réponses est indisponible.",
+            ] as const;
+          }
+        })
+      );
+      if (!active) return;
+      setResponseSummaries(current => {
+        const next = { ...current };
+        for (const [draftId, value] of results) {
+          if (typeof value === "string") delete next[draftId];
+          else next[draftId] = value;
+        }
+        return next;
+      });
+      setResponseErrors(current => {
+        const next = { ...current };
+        for (const [draftId, value] of results) {
+          if (typeof value === "string") next[draftId] = value;
+          else delete next[draftId];
+        }
+        return next;
+      });
+    };
+
+    void refreshSummaries();
+    const interval = window.setInterval(() => void refreshSummaries(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [surveys]);
 
   const addQuestion = (type: SurveyQuestion["type"]) => {
     markDirty();
@@ -189,6 +293,9 @@ export function SurveyView({
       return;
     }
     const now = new Date().toISOString();
+    const existingDraft = editingId
+      ? surveys.find(item => item.id === editingId)
+      : undefined;
     const draft: SurveyDraft = {
       id: editingId ?? makeId(),
       title: title.trim(),
@@ -196,6 +303,9 @@ export function SurveyView({
       questions,
       updatedAt: now,
       state: "draft",
+      ...(existingDraft?.publication
+        ? { publication: existingDraft.publication }
+        : {}),
     };
     const next = editingId
       ? surveys.map(item => (item.id === editingId ? draft : item))
@@ -265,6 +375,7 @@ export function SurveyView({
         ...sessionVersions,
         [draft.id]: {
           surveyId: version.surveyId,
+          versionId: version.versionId,
           versionNumber: version.versionNumber,
         },
       };
@@ -283,6 +394,67 @@ export function SurveyView({
       setMessage(`${detail} Le brouillon local est conservé.`);
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const publishTemporaryVersion = async (draft: SurveyDraft) => {
+    const version = sessionVersions[draft.id];
+    if (!version) return;
+    const confirmation = draft.publication?.collectionUrl
+      ? `Publier la version ${version.versionNumber} remplacera le lien actif et remettra à zéro son compteur de réponses. Continuer ?`
+      : `Publier la version ${version.versionNumber} et ouvrir la collecte des réponses ?`;
+    if (!window.confirm(confirmation)) return;
+
+    setBusyId(draft.id);
+    setMessage("");
+    try {
+      const result = await publishSurveyVersion(
+        version.surveyId,
+        version.versionId
+      );
+      const next = surveys.map(item =>
+        item.id === draft.id
+          ? {
+              ...item,
+              publication: {
+                surveyId: version.surveyId,
+                collectionUrl: `/r/${encodeURIComponent(result.token)}`,
+                versionNumber: result.versionNumber,
+                publishedAt: result.publishedAt,
+              },
+            }
+          : item
+      );
+      const stored = saveToBrowser(next);
+      setSurveys(next);
+      setMessage(
+        stored
+          ? `Version ${result.versionNumber} publiée. Le lien est prêt à partager dans cette session.`
+          : "La publication est confirmée ; le navigateur n’a pas pu mémoriser le lien après fermeture."
+      );
+    } catch (cause) {
+      setMessage(
+        cause instanceof Error
+          ? `${cause.message} Le brouillon local est conservé.`
+          : "Le service n’a pas confirmé la publication. Le brouillon local est conservé."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const copyPublicationLink = async (draft: SurveyDraft) => {
+    const path = draft.publication?.collectionUrl;
+    if (!path) return;
+    try {
+      await navigator.clipboard.writeText(
+        new URL(path, window.location.origin).href
+      );
+      setMessage("Lien du questionnaire copié.");
+    } catch {
+      setMessage(
+        "La copie a échoué. Ouvrez le lien publié et copiez-le depuis la barre d’adresse."
+      );
     }
   };
 
@@ -617,11 +789,63 @@ export function SurveyView({
                         temporaire
                       </span>
                     )}
-                    {draft.publication?.surveyId && (
-                      <span className="muted-caption">
-                        Identifiant enregistré auparavant :{" "}
-                        {draft.publication.surveyId}
-                      </span>
+                    {draft.publication?.collectionUrl && (
+                      <div className="survey-live-card">
+                        <div className="survey-live-heading">
+                          <span className="history-tag">
+                            Publié · version {draft.publication.versionNumber}
+                          </span>
+                          <span className="muted-caption">
+                            {safeDate(draft.publication.publishedAt ?? "")}
+                          </span>
+                        </div>
+                        <div className="survey-live-actions">
+                          <a
+                            className="button button-secondary"
+                            href={draft.publication.collectionUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Ouvrir le questionnaire
+                          </a>
+                          <button
+                            type="button"
+                            className="button button-quiet"
+                            onClick={() => void copyPublicationLink(draft)}
+                          >
+                            <ClipboardCopy size={14} /> Copier le lien
+                          </button>
+                        </div>
+                        {responseSummaries[draft.id] ? (
+                          <div
+                            className="survey-live-summary"
+                            aria-live="polite"
+                          >
+                            <strong>
+                              {responseSummaries[
+                                draft.id
+                              ].responseCount.toLocaleString("fr-FR")}{" "}
+                              réponse(s) confirmée(s)
+                            </strong>
+                            <span>
+                              {responseTimeLabel(
+                                responseSummaries[draft.id]?.lastResponseAt ??
+                                  null
+                              )}{" "}
+                              · actualisé toutes les 5 secondes
+                            </span>
+                          </div>
+                        ) : responseErrors[draft.id] ? (
+                          <p className="helper-inline" role="status">
+                            Lien ou compteur indisponible dans la session
+                            active. {responseErrors[draft.id]}
+                          </p>
+                        ) : (
+                          <p className="helper-inline" role="status">
+                            Vérification du compteur de réponses…
+                          </p>
+                        )}
+                      </div>
                     )}
                     <div className="draft-actions">
                       <button
@@ -660,6 +884,28 @@ export function SurveyView({
                         )}
                       </button>
                     )}
+                    {draft.state === "draft" &&
+                      sessionVersion &&
+                      sessionVersion.versionNumber >
+                        (draft.publication?.versionNumber ?? 0) && (
+                        <button
+                          type="button"
+                          className="button button-primary full-button"
+                          disabled={busyId !== null}
+                          onClick={() => void publishTemporaryVersion(draft)}
+                        >
+                          {busyId === draft.id ? (
+                            <>
+                              <LoaderCircle size={15} className="spin" />
+                              Publication…
+                            </>
+                          ) : (
+                            <>
+                              Publier la version {sessionVersion.versionNumber}
+                            </>
+                          )}
+                        </button>
+                      )}
                     {draft.state === "draft" && hasIncompleteQuestion && (
                       <span className="helper-inline">
                         Complétez chaque énoncé et les choix avant de créer une

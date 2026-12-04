@@ -144,4 +144,100 @@ describe("REST interne /api/v1/surveys", () => {
     });
     expect(missing.status).toBe(404);
   });
+
+  it("publishes all supported question types and collects validated responses", async () => {
+    const completeSurvey = {
+      ...survey,
+      questions: [
+        survey.questions[0],
+        {
+          id: "question-scale",
+          type: "scale" as const,
+          prompt: "Comment évaluez-vous le service ?",
+          options: ["1", "2", "3", "4", "5"],
+          required: true,
+        },
+        {
+          id: "question-open",
+          type: "open" as const,
+          prompt: "Un commentaire ?",
+          options: [],
+          required: false,
+        },
+      ],
+    };
+    const createResponse = await fetch(`${origin}/api/v1/surveys`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(completeSurvey),
+    });
+    const created = (await createResponse.json()) as {
+      data: { surveyId: string; versionId: string };
+    };
+    const publishResponse = await fetch(
+      `${origin}/api/v1/surveys/${created.data.surveyId}/publish`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ versionId: created.data.versionId }),
+      }
+    );
+    expect(publishResponse.status).toBe(201);
+    const publication = (await publishResponse.json()) as {
+      data: { token: string; versionNumber: number };
+      persistence: string;
+      sharing: string;
+    };
+    expect(publication.persistence).toBe("process-memory");
+    expect(publication.sharing).toBe("preview-only");
+
+    const publicResponse = await fetch(
+      `${origin}/api/v1/surveys/public/${publication.data.token}`
+    );
+    expect(publicResponse.status).toBe(200);
+    expect((await publicResponse.json()).data.questions).toEqual([
+      {
+        key: "q1",
+        type: "choice",
+        prompt: "Quel canal avez-vous utilisé ?",
+        options: ["Web", "Téléphone"],
+        required: true,
+      },
+      {
+        key: "q2",
+        type: "scale",
+        prompt: "Comment évaluez-vous le service ?",
+        options: ["1", "2", "3", "4", "5"],
+        required: true,
+      },
+      {
+        key: "q3",
+        type: "open",
+        prompt: "Un commentaire ?",
+        options: [],
+        required: false,
+      },
+    ]);
+
+    const sendAnswers = (answers: Record<string, unknown>) =>
+      fetch(
+        `${origin}/api/v1/surveys/public/${publication.data.token}/responses`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answers }),
+        }
+      );
+    expect((await sendAnswers({ q1: "Web", q2: 6, q3: "" })).status).toBe(400);
+    expect((await sendAnswers({ q1: "Autre", q2: 5, q3: "" })).status).toBe(
+      400
+    );
+    expect((await sendAnswers({ q1: "Web", q2: 5, q3: "" })).status).toBe(201);
+
+    const summaryResponse = await fetch(
+      `${origin}/api/v1/surveys/${created.data.surveyId}/responses/summary`
+    );
+    expect(summaryResponse.status).toBe(200);
+    expect((await summaryResponse.json()).data.responseCount).toBe(1);
+  });
 });

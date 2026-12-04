@@ -5,6 +5,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import PublicSurveyPage from "./pages/features/PublicSurveyPage";
 
 // NOTE: About pages
 // - When the app has many pages, lazy-load them instead of importing each one above:
@@ -26,6 +27,9 @@ function Router() {
       <Route path="/nlp" component={Home} />
       <Route path="/copilot" component={Home} />
       <Route path="/connections" component={Home} />
+      <Route path="/r/:token">
+        {params => <PublicSurveyPage token={params.token} />}
+      </Route>
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

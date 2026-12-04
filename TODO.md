@@ -25,8 +25,8 @@
 
 ## 16. Dock vitré, navigation mobile et thème sombre cohérent
 
-- [x] « Reduit la taille de la barre vertical en largeur et rend la responsive puis tranparent facon glassmorphisme. » Dock resserré à 46 px avec icônes de 32 px ; passage en capsule horizontale à la tablette/mobile ; verre dépoli avec bordure et ombre lisibles en clair comme en sombre. Captures tablette et mobile vérifiées.
-- [x] « Sur mobile la barre superieur horizontal doit etre en bas comme menus flottante. » Les six destinations principales sont dans une capsule fixée en bas sur petit écran, défilable horizontalement, avec zone sûre et marge de défilement réservée ; captures 375×812 vérifiées. Le dock NLP/Copilot/Veille/Paramètres reste distinct sous l’en-tête.
+- [x] « Reduit la taille de la barre vertical en largeur et rend la responsive puis tranparent facon glassmorphisme. » Dock desktop resserré à 46 px avec icônes de 32 px ; sur mobile il est masqué afin d’éviter un doublon.
+- [x] « Sur mobile la barre superieur horizontal doit etre en bas comme menus flottante. » La navigation mobile comporte deux capsules séparées : six destinations cœur dans le header et quatre icônes secondaires dans la capsule fixe du bas, sans libellés ni routes en doublon ; l’espace de sécurité inférieur est réservé. Contrôle CSS effectué, revue visuelle Preview restante.
 - [x] « En mode sombre les cartes ne conserve pas leur couleur, et les couleur en mode sombre sont pas coherent partout, trop noir ou pas conforme des fois. » KPI bleu/menthe/jaune/corail restent visiblement distincts en variantes ardoise foncées ; fonds, cartes, bordures, textes, navigation, champs et graphiques utilisent une palette ardoise cohérente. Thème sombre réel vérifié sur Paramètres et dashboard.
 - [x] « Puis fait moi la liste des modules a developper et dans quel ordre pour avoir le produit final. » La séquence et l’état construit/restant de chaque module sont décrits dans « Ordre de développement vers le produit final » de `plan.md` et détaillés dans la livraison.
 
@@ -51,7 +51,7 @@
 
 - [x] Fournir un espace de conception/gestion d’enquêtes et un éditeur de questionnaires avec questions fermées, échelles et questions ouvertes.
 - [x] Gérer les brouillons et publications de manière explicite ; les brouillons créés localement ne sont pas présentés comme publiés.
-- [ ] Prévoir les ports de génération assistée, publication, liens de collecte et récupération de réponses ; fonctions IA/diffusion/collecte avancées clairement futures ou indisponibles sans service réel.
+- [x] Publier une version Survey uniquement après confirmation HTTP réelle, produire un lien public à jeton, valider et collecter les réponses aux types choix/échelle/ouverte ; le résumé réel se met à jour par interrogation toutes les cinq secondes. La publication et la collecte sont temporaires en Preview seulement ; aucune API serveur ni persistance n’est publiée.
 
 ## 4. Module 2 — Ingestion & Auto-Cleaning
 
@@ -132,6 +132,37 @@
 
 ## 20. Première tranche native — API Survey
 
-- [x] Développer le premier service métier un par un : contrat JSON REST same-origin versionné, validation serveur et dépôt mémoire remplaçable pour les enquêtes; couvrir création/lecture/versionnement immuable des questionnaires réellement soumis. L’adaptateur mémoire est vide au démarrage et éphémère; aucun succès de persistance durable, publication ou URL de collecte n’est annoncé.
+- [x] Développer le premier service métier un par un : contrat JSON REST same-origin versionné, validation serveur et dépôt mémoire remplaçable; couvrir création/version immuable, publication, lecture publique par jeton et collecte de réponses réellement soumises. La mémoire est éphémère ; le lien n’est présenté qu’après le reçu de publication ; rien n’annonce une persistance durable.
 - [x] Garder les brouillons locaux explicitement distincts des versions de mémoire temporaires; protéger la saisie non enregistrée, valider les questions, conserver le brouillon en cas d’erreur REST et confirmer avant remplacement/suppression. Une version n’est affichée qu’après création effective par le service.
 - [x] Garder la publication statique inchangée tant que l’API serveur hébergée n’est pas explicitement autorisée et sécurisée; la Preview Express/Vite et les tests ne prouvent pas que l’API est publiée. Ne pas activer Supabase ni configurer les ports externes pour contourner cette limite. Configuration consultée : `features.server=false`, `features.database=false`, Preview `pnpm dev`, publication `build:static`.
+
+## 21. Ingestion CSV via REST interne
+
+- [x] Créer un parseur partagé et une route multipart `POST /api/v1/datasets`, montée avant les parseurs génériques, qui exige `schemaVersion`, fichier CSV et association à une version Survey réellement présente.
+- [x] Valider UTF-8, structure CSV, en-têtes uniques, 10 MiB, 20 000 lignes, 200 colonnes et un million de cellules ; dépôt temporaire borné à 25 datasets / 50 MiB. Le reçu d’API ne révèle pas les lignes de données.
+- [x] Brancher l’UI à l’API par une action manuelle séparée de l’aperçu ; n’afficher l’identifiant que sur réponse de succès. XLSX demeure aperçu local. Aucun nettoyage automatique, stockage durable ou base distante.
+- [x] Tests HTTP multipart pour upload, version absente, XLSX, CSV invalide, en-têtes dupliqués, contenu manquant, fichier vide, limite de taille et dataset absent après perte du dépôt. Vérifications : `pnpm check`, 28 tests, `pnpm build:static`, `git diff --check`.
+- [ ] Revue visuelle navigateur de la capsule sur appareils 320–640 px et vérification complète du parcours upload via Preview.
+- [ ] Étape suivante : persistance/authentification et accès Supabase seulement après la fin du développement, fourniture des identifiants et revue explicite staging/RLS ; pas de migration ou bucket distant avant cela.
+
+## 22. Première brique qualité déterministe
+
+- [x] Ajouter `POST /api/v1/datasets/:datasetId/quality-checks`, accessible uniquement sur un dataset déjà présent en mémoire ; le calcul lit les lignes stockées par le vrai upload CSV et renvoie un ruleset versionné avec provenance.
+- [x] Contrôler les valeurs manquantes, lignes exactes dupliquées, colonnes constantes, types mixtes, `NaN`/`Infinity`/débordements numériques et candidats dates ISO invalides ; calculer les types par colonne, distincts et agrégats numériques. Détailler règles, compteurs, fichier et heure réels.
+- [x] Ajouter l’action et deux graphiques de comptage dans Ingestion, plus une série numérique tirée des lignes réelles inspectées dans le navigateur ; ne pas révéler de cellule dans la réponse API, ne pas générer de score global, ne pas modifier les données et ne pas revendiquer de persistance.
+- [x] Couvrir le service par tests unitaires et l’endpoint par tests HTTP : résultats réels, cas propre, cellules manquantes, doublons exacts, colonne constante, absence de fuite des valeurs et dataset introuvable.
+- [ ] Prochaine tranche : persister évaluations et décisions avec identifiants stables, puis créer un workflow d’arbitrage humain avant toute transformation ou analyse.
+
+
+## 23. Profil qualité enrichi et restitution réelle
+
+- [x] Étendre les contrôles CSV aux types de données, aux dates ISO strictes, aux types mixtes et aux valeurs numériques non finies (`NaN`, `Infinity`, débordement), en plus des valeurs manquantes, doublons et colonnes constantes ; garder des règles explicites, déterministes et sans mutation automatique.
+- [x] Présenter un rapport de comptages par colonne, une répartition des types observés et une série numérique utilisant des valeurs réellement lues du fichier ; aucun échantillon fictif, valeur inventée, score composite ni cellule de réponse dans l’API qualité.
+- [ ] Revoir visuellement les trois graphiques en Preview sur petits écrans et vérifier les axes/contrastes en thème sombre.
+
+## 24. Gestion, publication et collecte Survey en session Preview
+
+- [x] Prendre en charge les questions choix, échelle de 1 à 5 et ouvertes, avec validation côté serveur des options, bornes, contenus et réponses obligatoires/facultatives.
+- [x] Après création d’une version réelle, proposer une publication confirmée ; n’afficher/copier le lien qu’après le reçu du service ; servir `/r/:token`, enregistrer les réponses valides en mémoire et actualiser le résumé réel toutes les cinq secondes.
+- [x] Afficher clairement que publications, versions et réponses ne persistent pas au redémarrage ; la publication reste Preview-only tant que l’API de serveur n’est pas déployée et sécurisée.
+- [ ] Remplacer les dépôts mémoire et ajouter identité/autorisation, stockage durable, protection anti-abus, consultation sécurisée des réponses et déploiement API avant toute collecte publique persistante. Aucun accès Supabase n’est demandé ou utilisé à cette étape.
